@@ -2015,8 +2015,9 @@ async function initFromSiteSettings(){
         else OTHER_HOLIDAYS.add(ds);
       });
       console.log('[settings] holiday_dates 同步完成：',TW_HOLIDAYS.size,'天');
-      // 重新渲染日曆以套用新假期標記
-      if(typeof renderCalendar==='function') renderCalendar();
+      // 重新渲染日期列表和價格，套用最新假日設定
+      if(typeof renderDateSlots==='function') renderDateSlots();
+      if(typeof checkHoliday==='function') checkHoliday();
     }
 
     // ── 保母團隊介紹（由後台 team_members 設定）──

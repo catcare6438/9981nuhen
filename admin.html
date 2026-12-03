@@ -1033,13 +1033,23 @@ function parseSlotStats(bk){
       }
     }catch(e){}
   }
+  // 建立合併春節/連假 Set（硬編碼 + 管理員自訂）
+  var _rawHD=(_siteSettings&&_siteSettings.holiday_dates)||[];
+  var _mergedCny=new Set(CNY_HOLIDAYS);
+  var _mergedOther=new Set(OTHER_HOLIDAYS);
+  _rawHD.forEach(function(d){
+    var dateStr=typeof d==='string'?d:(d&&d.date?d.date:'');
+    if(!dateStr) return;
+    if(typeof d==='object'&&d.type==='cny'){_mergedCny.add(dateStr);}
+    else{_mergedOther.add(dateStr);}
+  });
   // Fallback: calculate days from startDate/endDate if no slot data
   let totalDays=slotsByDate.length;
   let totalSessions,holSessions,normSessions,cnySessions=0;
   if(slotsByDate.length){
     totalSessions=slotsByDate.reduce((s,d)=>s+d.slots.length,0);
-    const cnySess=slotsByDate.filter(d=>CNY_HOLIDAYS.has(d.date)).reduce((s,d)=>s+d.slots.length,0);
-    holSessions=slotsByDate.filter(d=>OTHER_HOLIDAYS.has(d.date)).reduce((s,d)=>s+d.slots.length,0);
+    const cnySess=slotsByDate.filter(d=>_mergedCny.has(d.date)).reduce((s,d)=>s+d.slots.length,0);
+    holSessions=slotsByDate.filter(d=>_mergedOther.has(d.date)).reduce((s,d)=>s+d.slots.length,0);
     cnySessions=cnySess;
     normSessions=totalSessions-holSessions-cnySessions;
   } else {
@@ -1066,7 +1076,7 @@ function parseSlotStats(bk){
       const s2=new Date(bk.startDate+'T00:00:00'),e2=new Date(bk.endDate+'T00:00:00');
       for(let d=new Date(s2);d<=e2;d.setDate(d.getDate()+1)){
         const key2=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-        if(CNY_HOLIDAYS.has(key2))cnyCnt++;
+        if(_mergedCny.has(key2))cnyCnt++;
       }
     }
     cnySessions=cnyCnt*tpd;
@@ -3265,10 +3275,13 @@ async function renderSalary(){
     var dayRate=Number(pfSitter.svcRate||pfSitter.rate||200);
     var holRate=Number(pfSitter.holRate||pfSitter.svcRate||300);
     var cnyRate=Number(pfSitter.cnyRate||pfSitter.holRate||pfSitter.svcRate||350);
-    // 建立假日 Set（支援 {type,date} 格式）
+    // 建立假日 Set（硬編碼 + 自訂日期合併，支援 {type,date} 格式）
     var _rawHolDates=(_siteSettings&&_siteSettings.holiday_dates)||[];
     var _holSet=new Set(_rawHolDates.map(function(d){return typeof d==='string'?d:(d.date||'');}));
     var _cnySet=new Set(_rawHolDates.filter(function(d){return typeof d==='object'&&d&&d.type==='cny';}).map(function(d){return d.date||'';}));
+    // 合併硬編碼 CNY_HOLIDAYS / OTHER_HOLIDAYS（確保內建春節日期也涵蓋）
+    if(typeof CNY_HOLIDAYS!=='undefined') CNY_HOLIDAYS.forEach(function(d){_cnySet.add(d);});
+    if(typeof OTHER_HOLIDAYS!=='undefined') OTHER_HOLIDAYS.forEach(function(d){_holSet.add(d);});
     // 取此保母的日期條目
     var _dateSlots=[];
     try{var _raw=bk.assignedTo||'';var _arr=typeof _raw==='string'?JSON.parse(_raw||'[]'):(Array.isArray(_raw)?_raw:[]);_dateSlots=_arr.filter(function(a){return a&&a.date&&(!a.sitter||a.sitter===sitterName);});}catch(e){}
@@ -7743,13 +7756,23 @@ function parseSlotStats(bk){
       }
     }catch(e){}
   }
+  // 建立合併春節/連假 Set（硬編碼 + 管理員自訂）
+  var _rawHD=(_siteSettings&&_siteSettings.holiday_dates)||[];
+  var _mergedCny=new Set(CNY_HOLIDAYS);
+  var _mergedOther=new Set(OTHER_HOLIDAYS);
+  _rawHD.forEach(function(d){
+    var dateStr=typeof d==='string'?d:(d&&d.date?d.date:'');
+    if(!dateStr) return;
+    if(typeof d==='object'&&d.type==='cny'){_mergedCny.add(dateStr);}
+    else{_mergedOther.add(dateStr);}
+  });
   // Fallback: calculate days from startDate/endDate if no slot data
   let totalDays=slotsByDate.length;
   let totalSessions,holSessions,normSessions,cnySessions=0;
   if(slotsByDate.length){
     totalSessions=slotsByDate.reduce((s,d)=>s+d.slots.length,0);
-    const cnySess=slotsByDate.filter(d=>CNY_HOLIDAYS.has(d.date)).reduce((s,d)=>s+d.slots.length,0);
-    holSessions=slotsByDate.filter(d=>OTHER_HOLIDAYS.has(d.date)).reduce((s,d)=>s+d.slots.length,0);
+    const cnySess=slotsByDate.filter(d=>_mergedCny.has(d.date)).reduce((s,d)=>s+d.slots.length,0);
+    holSessions=slotsByDate.filter(d=>_mergedOther.has(d.date)).reduce((s,d)=>s+d.slots.length,0);
     cnySessions=cnySess;
     normSessions=totalSessions-holSessions-cnySessions;
   } else {
@@ -7776,7 +7799,7 @@ function parseSlotStats(bk){
       const s2=new Date(bk.startDate+'T00:00:00'),e2=new Date(bk.endDate+'T00:00:00');
       for(let d=new Date(s2);d<=e2;d.setDate(d.getDate()+1)){
         const key2=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-        if(CNY_HOLIDAYS.has(key2))cnyCnt++;
+        if(_mergedCny.has(key2))cnyCnt++;
       }
     }
     cnySessions=cnyCnt*tpd;
@@ -9522,10 +9545,13 @@ async function renderSalary(){
     var dayRate=Number(pfSitter.svcRate||pfSitter.rate||200);
     var holRate=Number(pfSitter.holRate||pfSitter.svcRate||300);
     var cnyRate=Number(pfSitter.cnyRate||pfSitter.holRate||pfSitter.svcRate||350);
-    // 建立假日 Set（支援 {type,date} 格式）
+    // 建立假日 Set（硬編碼 + 自訂日期合併，支援 {type,date} 格式）
     var _rawHolDates=(_siteSettings&&_siteSettings.holiday_dates)||[];
     var _holSet=new Set(_rawHolDates.map(function(d){return typeof d==='string'?d:(d.date||'');}));
     var _cnySet=new Set(_rawHolDates.filter(function(d){return typeof d==='object'&&d&&d.type==='cny';}).map(function(d){return d.date||'';}));
+    // 合併硬編碼 CNY_HOLIDAYS / OTHER_HOLIDAYS（確保內建春節日期也涵蓋）
+    if(typeof CNY_HOLIDAYS!=='undefined') CNY_HOLIDAYS.forEach(function(d){_cnySet.add(d);});
+    if(typeof OTHER_HOLIDAYS!=='undefined') OTHER_HOLIDAYS.forEach(function(d){_holSet.add(d);});
     // 取此保母的日期條目
     var _dateSlots=[];
     try{var _raw=bk.assignedTo||'';var _arr=typeof _raw==='string'?JSON.parse(_raw||'[]'):(Array.isArray(_raw)?_raw:[]);_dateSlots=_arr.filter(function(a){return a&&a.date&&(!a.sitter||a.sitter===sitterName);});}catch(e){}

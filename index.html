@@ -1075,7 +1075,7 @@ var CNY_PRICES       = {companion:600,walk:500,both:1000};      // 春節（由�
 // ── 連假日期 ──
 const CNY_HOLIDAYS   = new Set(["2026-02-14","2026-02-15","2026-02-16","2026-02-17","2026-02-18","2026-02-19","2026-02-20","2026-02-21","2026-02-22","2027-02-05","2027-02-06","2027-02-07","2027-02-08","2027-02-09","2027-02-10","2027-02-11"]);   // 春節 2026+2027   // 春節 2/14~2/22
 const OTHER_HOLIDAYS = new Set(["2026-01-01","2026-02-27","2026-02-28","2026-03-01","2026-04-03","2026-04-04","2026-04-05","2026-04-06","2026-05-01","2026-05-02","2026-05-03","2026-06-19","2026-06-20","2026-06-21","2026-09-25","2026-09-26","2026-09-27","2026-09-28","2026-10-09","2026-10-10","2026-10-11","2026-10-24","2026-10-25","2026-10-26","2026-12-25","2026-12-26","2026-12-27","2027-01-01","2027-01-02","2027-01-03","2027-02-28","2027-03-01","2027-04-03","2027-04-04","2027-04-05","2027-04-06","2027-04-30","2027-05-01","2027-06-07","2027-06-08","2027-06-09","2027-09-14","2027-09-15","2027-09-16","2027-10-10","2027-10-11","2027-12-25","2027-12-27"]);  // 其他連假 2026+2027  // 其他連假
-const TW_HOLIDAYS    = new Set(["2026-01-01","2026-02-14","2026-02-15","2026-02-16","2026-02-17","2026-02-18","2026-02-19","2026-02-20","2026-02-21","2026-02-22","2026-02-27","2026-02-28","2026-03-01","2026-04-03","2026-04-04","2026-04-05","2026-04-06","2026-05-01","2026-05-02","2026-05-03","2026-06-19","2026-06-20","2026-06-21","2026-09-25","2026-09-26","2026-09-27","2026-09-28","2026-10-09","2026-10-10","2026-10-11","2026-10-24","2026-10-25","2026-10-26","2026-12-25","2026-12-26","2026-12-27","2027-01-01","2027-01-02","2027-01-03","2027-02-05","2027-02-06","2027-02-07","2027-02-08","2027-02-09","2027-02-10","2027-02-11","2027-02-28","2027-03-01","2027-04-03","2027-04-04","2027-04-05","2027-04-06","2027-04-30","2027-05-01","2027-06-07","2027-06-08","2027-06-09","2027-09-14","2027-09-15","2027-09-16","2027-10-10","2027-10-11","2027-12-25","2027-12-27"]);    // 全部連假 2026+2027    // 全部連假（用於判斷是否連假）
+const TW_HOLIDAYS    = new Set(["2026-01-01","2026-02-14","2026-02-15","2026-02-16","2026-02-17","2026-02-18","2026-02-19","2026-02-20","2026-02-21","2026-02-22","2026-02-27","2026-02-28","2026-03-01","2026-04-03","2026-04-04","2026-04-05","2026-04-06","2026-05-01","2026-05-02","2026-05-03","2026-06-19","2026-06-20","2026-06-21","2026-09-25","2026-09-26","2026-09-27","2026-09-28","2026-10-09","2026-10-10","2026-10-11","2026-10-24","2026-10-25","2026-10-26","2026-12-25","2026-12-26","2026-12-27","2027-01-01","2027-01-02","2027-01-03","2027-02-05","2027-02-06","2027-02-07","2027-02-08","2027-02-09","2027-02-10","2027-02-11","2027-02-28","2027-03-01","2027-04-03","2027-04-04","2027-04-05","2027-04-06","2027-04-30","2027-05-01","2027-06-07","2027-06-08","2027-06-09","2027-09-14","2027-09-15","2027-09-16","2027-10-10","2027-10-11","2027-12-25","2027-12-27"]);    // 全部連假 2026+2027（後台設定會覆蓋）
 
 // 依日期取單次服務價格
 function getSvcPrice(key, date){
@@ -2000,6 +2000,25 @@ async function initFromSiteSettings(){
       }
     }
 
+    // ── 連假日期（由後台 holiday_dates 設定覆蓋前台硬編碼）──
+    if(settings.holiday_dates&&Array.isArray(settings.holiday_dates)&&settings.holiday_dates.length){
+      // 清空並重建 TW_HOLIDAYS（同時更新 CNY_HOLIDAYS / OTHER_HOLIDAYS）
+      TW_HOLIDAYS.clear();
+      CNY_HOLIDAYS.clear();
+      OTHER_HOLIDAYS.clear();
+      settings.holiday_dates.forEach(function(d){
+        var ds=typeof d==='string'?d:(d.date||'');
+        var tp=typeof d==='object'?(d.type||'other'):'other';
+        if(!ds) return;
+        TW_HOLIDAYS.add(ds);
+        if(tp==='cny') CNY_HOLIDAYS.add(ds);
+        else OTHER_HOLIDAYS.add(ds);
+      });
+      console.log('[settings] holiday_dates 同步完成：',TW_HOLIDAYS.size,'天');
+      // 重新渲染日曆以套用新假期標記
+      if(typeof renderCalendar==='function') renderCalendar();
+    }
+
     // ── 保母團隊介紹（由後台 team_members 設定）──
     if(settings.team_members&&Array.isArray(settings.team_members)&&settings.team_members.length){
       var teamGrid=document.getElementById('teamGrid');
@@ -2250,14 +2269,22 @@ async function prefillFromOldOrder(){
     // ── 填入寵物資料 ──
     var pd=old.pet_data||[];
     if(typeof pd==='string'){try{pd=JSON.parse(pd);}catch(e){pd=[];}}
+    if(!Array.isArray(pd)) pd=[];
+    // 舊格式：有 pet_data 但沒有 type 欄位 → 依照 cat_count/dog_count 補上 type
+    var _hasType=pd.some(function(p){return p.type==='cat'||p.type==='dog';});
+    if(pd.length&&!_hasType){
+      var _cCnt=Number(old.cat_count)||pd.length;
+      var _dCnt=Number(old.dog_count)||0;
+      pd.forEach(function(p,i){
+        p.type=i<_cCnt?'cat':'dog';
+      });
+    }
     var cats=pd.filter(function(p){return p.type==='cat';});
     var dogs=pd.filter(function(p){return p.type==='dog';});
-    // fallback：pet_data 空 + 無 cat/dog count 時，嘗試從 pet_name 文字欄拆解
-    if(!cats.length&&!dogs.length&&!Number(old.cat_count)&&!Number(old.dog_count)&&old.pet_name){
-      var _pnames=(old.pet_name||'').split(/[、,，\s]+/).map(function(s){return s.trim();}).filter(Boolean);
-      _pnames.forEach(function(n){pd.push({type:'cat',name:n,gender:'',age:'',health:[],vaccine:''});});
-      cats=pd.filter(function(p){return p.type==='cat';});
-      dogs=[];
+    // fallback：pet_data 完全空且無 count 時，嘗試從 pet_name 文字欄拆解
+    if(!cats.length&&!dogs.length&&!Number(old.cat_count)&&!Number(old.dog_count)&&(old.pet_name||old.petName)){
+      var _pnames=((old.pet_name||old.petName||'')).split(/[、,，\s]+/).map(function(s){return s.trim();}).filter(Boolean);
+      _pnames.forEach(function(n){cats.push({type:'cat',name:n,gender:'',age:'',health:[],vaccine:''});});
     }
     // 優先用 pet_data 中的數量；若 pet_data 空則 fallback 到 cat_count/dog_count 欄位
     var catCount=cats.length||Number(old.cat_count)||0;

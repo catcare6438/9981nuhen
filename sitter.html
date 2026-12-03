@@ -1179,7 +1179,7 @@ function calcSitterSalary(b){
   const myTransport=ME?.name?getMyTransport(b,ME.name):(b.transport||0);
   const transportTotal=myTransport*sessions;
   const total=svcTotal+addonTotal+extraTotal+transportTotal;
-  return{sessions,svcTotal,holSessions,daySessions,dayRate,holRate,addonTotal,extraTotal,transport:myTransport,transportTotal,total};
+  return{sessions,svcTotal,cnySessions,holSessions,daySessions,dayRate,holRate,cnyRate,addonTotal,extraTotal,transport:myTransport,transportTotal,total};
 }
 function getMyTransport(b, myName){
   // 從 assigned_to 找此保母的車馬費，若無則用訂單預設值
@@ -1444,8 +1444,7 @@ async function renderCases(){
               const SLBL={morning:'🌅 早上',noon:'☀️ 中午',evening:'🌙 晚上'};
               const dayNames=['日','一','二','三','四','五','六'];
               if(mySlots&&mySlots.length){
-                const TW_HOL_S=new Set(['2026-02-14','2026-02-15','2026-02-16','2026-02-17','2026-02-18','2026-02-19','2026-02-20','2026-02-21','2026-02-22','2026-02-27','2026-02-28','2026-03-01','2026-04-03','2026-04-04','2026-04-05','2026-04-06','2026-05-01','2026-05-02','2026-05-03','2026-06-19','2026-06-20','2026-06-21','2026-09-25','2026-09-26','2026-09-27','2026-09-28','2026-10-09','2026-10-10','2026-10-11','2026-12-25','2026-12-26','2026-12-27']);
-                return buildSlotCalendar(mySlots, TW_HOL_S, SLBL);
+                return buildSlotCalendar(mySlots, _TW_HOL_S, SLBL, _CNY_HOL_S);
               }
               return '';
             })()}
@@ -1522,12 +1521,15 @@ async function renderCases(){
 
         // 基本照護
         row+='<div style="font-weight:800;color:#555;margin-bottom:6px;font-size:.8rem;letter-spacing:.05em;">📋 照護費用</div>';
-        row+='<div style="font-size:.74rem;color:var(--tl);margin-bottom:4px;">平日費率：<strong>$'+sal.dayRate+'/次</strong>　連假費率：<strong>$'+sal.holRate+'/次</strong></div>';
+        row+='<div style="font-size:.74rem;color:var(--tl);margin-bottom:4px;">平日 $'+sal.dayRate+'　連假 $'+sal.holRate+'　過年 $'+sal.cnyRate+'（每次）</div>';
         if(sal.daySessions>0){
           row+='<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #FFE4EC;"><span>🐾 到府照護（平日）</span><span style="font-family:Nunito;">$'+sal.dayRate+' × '+sal.daySessions+'次 = <strong style="color:var(--pk);">$'+(sal.dayRate*sal.daySessions).toLocaleString()+'</strong></span></div>';
         }
         if(sal.holSessions>0){
-          row+='<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #FFE4EC;"><span>🐾 到府照護（連假）</span><span style="font-family:Nunito;">$'+sal.holRate+' × '+sal.holSessions+'次 = <strong style="color:var(--pk);">$'+(sal.holRate*sal.holSessions).toLocaleString()+'</strong></span></div>';
+          row+='<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #FFE4EC;"><span>🏖️ 到府照護（連假）</span><span style="font-family:Nunito;">$'+sal.holRate+' × '+sal.holSessions+'次 = <strong style="color:var(--pk);">$'+(sal.holRate*sal.holSessions).toLocaleString()+'</strong></span></div>';
+        }
+        if(sal.cnySessions>0){
+          row+='<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #FFE4EC;"><span>🧧 到府照護（過年）</span><span style="font-family:Nunito;">$'+sal.cnyRate+' × '+sal.cnySessions+'次 = <strong style="color:#E63946;">$'+(sal.cnyRate*sal.cnySessions).toLocaleString()+'</strong></span></div>';
         }
 
         if(petCount>1){
@@ -1670,7 +1672,7 @@ async function renderCases(){
 
 
 
-function buildSlotCalendar(slots, holSet, slbl){
+function buildSlotCalendar(slots, holSet, slbl, cnySet){
   if(!slots||!slots.length) return '';
 
   // Local date string helper (avoids UTC offset bug with toISOString)
@@ -1716,6 +1718,7 @@ function buildSlotCalendar(slots, holSet, slbl){
         month:cur.getMonth()+1,
         year:cur.getFullYear(),
         isHol:holSet.has(ds),
+        isCny:cnySet&&cnySet.has(ds),
         isToday:ds===todayDS,
         slots:slotMap[ds]||null
       });
@@ -1740,7 +1743,10 @@ function buildSlotCalendar(slots, holSet, slbl){
     cells.forEach(function(cell){
       var cls=(cell.isHol?'hol':'')+(cell.isToday?' today':'');
       html+='<td class="'+cls.trim()+'">';
-      html+='<div class="cal-date">'+cell.day+'</div>';
+      var dateLabel=cell.day+'';
+      if(cell.isCny) dateLabel+='<span style="font-size:.6rem;vertical-align:super;color:#E63946;" title="過年假日">🧧</span>';
+      else if(cell.isHol) dateLabel+='<span style="font-size:.6rem;vertical-align:super;color:#D4A017;" title="連假">🏖</span>';
+      html+='<div class="cal-date">'+dateLabel+'</div>';
       if(cell.slots){
         cell.slots.forEach(function(slot){
           html+='<div class="cal-slot '+(slotColor[slot]||'cal-m')+'">'+(slotLabel[slot]||slot)+'</div>';
@@ -1963,9 +1969,10 @@ async function renderSalaryView(){
     var detailId='salDetail-'+b.id;
     var calSal=calcSitterSalary(b);
     var detailRows='';
-    detailRows+='<div style="font-size:.72rem;color:var(--tl);margin-bottom:2px;">費率：平日 $'+calSal.dayRate+' / 連假 $'+calSal.holRate+'/次</div>';
+    detailRows+='<div style="font-size:.72rem;color:var(--tl);margin-bottom:2px;">費率：平日 $'+calSal.dayRate+' / 連假 $'+calSal.holRate+' / 過年 $'+calSal.cnyRate+'/次</div>';
     if(calSal.daySessions>0) detailRows+='<div style="display:flex;justify-content:space-between;padding:3px 0;"><span>🏠 照護費（平日）</span><span><strong>$'+calSal.dayRate+'×'+calSal.daySessions+'次 = $'+(calSal.dayRate*calSal.daySessions).toLocaleString()+'</strong></span></div>';
-    if(calSal.holSessions>0) detailRows+='<div style="display:flex;justify-content:space-between;padding:3px 0;"><span>🏠 照護費（連假）</span><span><strong>$'+calSal.holRate+'×'+calSal.holSessions+'次 = $'+(calSal.holRate*calSal.holSessions).toLocaleString()+'</strong></span></div>';
+    if(calSal.holSessions>0) detailRows+='<div style="display:flex;justify-content:space-between;padding:3px 0;"><span>🏖️ 照護費（連假）</span><span><strong>$'+calSal.holRate+'×'+calSal.holSessions+'次 = $'+(calSal.holRate*calSal.holSessions).toLocaleString()+'</strong></span></div>';
+    if(calSal.cnySessions>0) detailRows+='<div style="display:flex;justify-content:space-between;padding:3px 0;"><span>🧧 照護費（過年）</span><span><strong style="color:#E63946;">$'+calSal.cnyRate+'×'+calSal.cnySessions+'次 = $'+(calSal.cnyRate*calSal.cnySessions).toLocaleString()+'</strong></span></div>';
     if(calSal.addonTotal>0){
       var _AP=(function(){var r={餵藥:50,點藥:50,擦藥:50,舒緩按摩:100,剪指甲:80,協助排便導尿:80,收信:30,澆花:30,倒垃圾:50};((_sitterSiteSettings&&_sitterSiteSettings.addon_prices)||[]).forEach(function(a){if(a.key&&a.price)r[a.key]=Number(a.price);});return r;})();
       (b.addonItems||[]).forEach(function(item){if(item&&item.name)detailRows+='<div style="display:flex;justify-content:space-between;padding:2px 0;color:var(--tl);"><span>　└ '+item.name+(item.qty>1?'×'+item.qty+'隻':'')+'</span><span>$'+item.unitPrice+'</span></div>';});

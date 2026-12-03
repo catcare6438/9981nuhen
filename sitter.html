@@ -1147,7 +1147,7 @@ function calcSitterSalary(b){
   }
   // 加購費：優先用 addonItems（各自日期），否則舊格式
   var _timeAddon=(_sitterSiteSettings&&_sitterSiteSettings.pet_fees_sitter&&_sitterSiteSettings.pet_fees_sitter.timeAddon)||{t20:0,t30:0,t60:0};
-  const ADDON_P=(function(){var r={餵藥:50,點藥:50,擦藥:50,舒緩按摩:100,剪指甲:80,協助排便導尿:80,收信:30,澆花:30,倒垃圾:50,'倒垃圾(每天)':50,'倒垃圾(單次)':30,'加購20分鐘':(_timeAddon.t20||0),'加購30分鐘':(_timeAddon.t30||0),'加購1小時':(_timeAddon.t60||0)};((_sitterSiteSettings&&_sitterSiteSettings.addon_prices)||[]).forEach(function(a){if(a.key)r[a.key]=Number(a.price)||0;});return r;})();
+  const ADDON_P=(function(){var r={餵藥:50,點藥:50,擦藥:50,舒緩按摩:100,剪指甲:80,協助排便導尿:80,收信:30,澆花:30,倒垃圾:50,'倒垃圾(每天)':50,'倒垃圾(單次)':30};((_sitterSiteSettings&&_sitterSiteSettings.addon_prices)||[]).forEach(function(a){if(a.key)r[a.key]=Number(a.price)||0;});r['加購20分鐘']=Number(_timeAddon.t20)||0;r['加購30分鐘']=Number(_timeAddon.t30)||0;r['加購1小時']=Number(_timeAddon.t60)||0;return r;})();
   var addonTotal=0;
   var addonItems=b.addonItems||[];
   if(addonItems.length){
@@ -1468,8 +1468,13 @@ async function renderCases(){
         const sal=calcSitterSalary(b);
         const ADDON_P=(function(){
           var _ta=(_sitterSiteSettings&&_sitterSiteSettings.pet_fees_sitter&&_sitterSiteSettings.pet_fees_sitter.timeAddon)||{t20:0,t30:0,t60:0};
-          var r={餵藥:50,點藥:50,擦藥:50,舒緩按摩:100,剪指甲:80,協助排便導尿:80,收信:30,澆花:30,倒垃圾:50,'倒垃圾(每天)':50,'倒垃圾(單次)':30,'加購20分鐘':(_ta.t20||0),'加購30分鐘':(_ta.t30||0),'加購1小時':(_ta.t60||0)};
+          var r={餵藥:50,點藥:50,擦藥:50,舒緩按摩:100,剪指甲:80,協助排便導尿:80,收信:30,澆花:30,倒垃圾:50,'倒垃圾(每天)':50,'倒垃圾(單次)':30};
+          // 先套用後台 addon_prices（一般加購項目）
           ((_sitterSiteSettings&&_sitterSiteSettings.addon_prices)||[]).forEach(function(a){if(a.key)r[a.key]=Number(a.price)||0;});
+          // 時間加購費率最後套用，優先蓋過 addon_prices 裡可能殘留的舊值
+          r['加購20分鐘']=Number(_ta.t20)||0;
+          r['加購30分鐘']=Number(_ta.t30)||0;
+          r['加購1小時']=Number(_ta.t60)||0;
           return r;
         })();
         const addons=b.addons||[];
@@ -1980,7 +1985,7 @@ async function renderSalaryView(){
     if(calSal.holSessions>0) detailRows+='<div style="display:flex;justify-content:space-between;padding:3px 0;"><span>🏖️ 照護費（連假）</span><span><strong>$'+calSal.holRate+'×'+calSal.holSessions+'次 = $'+(calSal.holRate*calSal.holSessions).toLocaleString()+'</strong></span></div>';
     if(calSal.cnySessions>0) detailRows+='<div style="display:flex;justify-content:space-between;padding:3px 0;"><span>🧧 照護費（過年）</span><span><strong style="color:#E63946;">$'+calSal.cnyRate+'×'+calSal.cnySessions+'次 = $'+(calSal.cnyRate*calSal.cnySessions).toLocaleString()+'</strong></span></div>';
     if(calSal.addonTotal>0){
-      var _AP=(function(){var _ta=(_sitterSiteSettings&&_sitterSiteSettings.pet_fees_sitter&&_sitterSiteSettings.pet_fees_sitter.timeAddon)||{t20:0,t30:0,t60:0};var r={餵藥:50,點藥:50,擦藥:50,舒緩按摩:100,剪指甲:80,協助排便導尿:80,收信:30,澆花:30,倒垃圾:50,'加購20分鐘':(_ta.t20||0),'加購30分鐘':(_ta.t30||0),'加購1小時':(_ta.t60||0)};((_sitterSiteSettings&&_sitterSiteSettings.addon_prices)||[]).forEach(function(a){if(a.key)r[a.key]=Number(a.price)||0;});return r;})();
+      var _AP=(function(){var _ta=(_sitterSiteSettings&&_sitterSiteSettings.pet_fees_sitter&&_sitterSiteSettings.pet_fees_sitter.timeAddon)||{t20:0,t30:0,t60:0};var r={餵藥:50,點藥:50,擦藥:50,舒緩按摩:100,剪指甲:80,協助排便導尿:80,收信:30,澆花:30,倒垃圾:50};((_sitterSiteSettings&&_sitterSiteSettings.addon_prices)||[]).forEach(function(a){if(a.key)r[a.key]=Number(a.price)||0;});r['加購20分鐘']=Number(_ta.t20)||0;r['加購30分鐘']=Number(_ta.t30)||0;r['加購1小時']=Number(_ta.t60)||0;return r;})();
       (b.addonItems||[]).forEach(function(item){if(item&&item.name)detailRows+='<div style="display:flex;justify-content:space-between;padding:2px 0;color:var(--tl);"><span>　└ '+item.name+(item.qty>1?'×'+item.qty+'隻':'')+'</span><span>$'+item.unitPrice+'</span></div>';});
       if(!(b.addonItems&&b.addonItems.length))(b.addons||[]).forEach(function(a){var m=a.match(/^(.+?)×(\d+)/);var n=m?m[1]:a;var q=m?parseInt(m[2]):1;detailRows+='<div style="display:flex;justify-content:space-between;padding:2px 0;color:var(--tl);"><span>　└ '+n+(q>1?'×'+q+'隻':'')+'</span><span>$'+(_AP[n]||50)*q+'×'+calSal.sessions+'次</span></div>';});
       detailRows+='<div style="display:flex;justify-content:space-between;padding:3px 0;"><span>🛍 加購費</span><span><strong>$'+calSal.addonTotal.toLocaleString()+'</strong></span></div>';

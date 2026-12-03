@@ -705,21 +705,8 @@ function dbRowToOrder(r){
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
-<body>
+<body style="display:none;"><!-- 舊版重複區段，已停用 -->
 
-<!-- LOGIN -->
-<div id="loginScreen">
-  <div class="login-wrap">
-    <div class="login-deco" style="top:10px;right:20px;">🐾</div>
-    <div class="login-deco" style="bottom:20px;left:15px;">🌸</div>
-    <div class="login-ico">🔐</div>
-    <div class="login-title">後台管理系統</div>
-    <div class="login-sub">貓窩裏 到府寵物褓姆</div>
-    <input class="login-in" type="password" id="pwIn" placeholder="• • • • • • • •" onkeydown="if(event.key==='Enter')login()">
-    <button class="login-btn" onclick="login()">登入後台 →</button>
-    <div class="login-err" id="loginErr">❌ 密碼錯誤，請再試一次</div>
-  </div>
-</div>
 
 <!-- ADMIN -->
 <div id="adminScreen">
@@ -2434,12 +2421,40 @@ function renderSettingsPage(){
   // ── 連假日期設定（可自行調整，影響保母薪資費率）──
   var currentHolDates=(_siteSettings&&_siteSettings.holiday_dates)||[];
   if(!Array.isArray(currentHolDates)||!currentHolDates.length){
-    currentHolDates=["2026-10-09","2026-10-10","2026-10-11","2026-12-25","2026-12-26","2026-12-27","2027-01-01","2027-01-02","2027-01-03","2027-02-05","2027-02-06","2027-02-07","2027-02-08","2027-02-09","2027-02-10","2027-02-11","2027-02-28","2027-03-01","2027-04-03","2027-04-04","2027-04-05","2027-04-06","2027-04-30","2027-05-01","2027-06-07","2027-06-08","2027-06-09","2027-09-14","2027-09-15","2027-09-16","2027-10-10","2027-10-11","2027-12-25","2027-12-27"];
+    currentHolDates=[
+      {type:'other',date:'2026-10-09'},{type:'other',date:'2026-10-10'},{type:'other',date:'2026-10-11'},
+      {type:'other',date:'2026-12-25'},{type:'other',date:'2026-12-26'},{type:'other',date:'2026-12-27'},
+      {type:'other',date:'2027-01-01'},{type:'other',date:'2027-01-02'},{type:'other',date:'2027-01-03'},
+      {type:'cny',date:'2027-02-05'},{type:'cny',date:'2027-02-06'},{type:'cny',date:'2027-02-07'},{type:'cny',date:'2027-02-08'},{type:'cny',date:'2027-02-09'},{type:'cny',date:'2027-02-10'},{type:'cny',date:'2027-02-11'},
+      {type:'other',date:'2027-02-28'},{type:'other',date:'2027-03-01'},{type:'other',date:'2027-04-03'},{type:'other',date:'2027-04-04'},{type:'other',date:'2027-04-05'},{type:'other',date:'2027-04-06'},
+      {type:'other',date:'2027-04-30'},{type:'other',date:'2027-05-01'},{type:'other',date:'2027-06-07'},{type:'other',date:'2027-06-08'},{type:'other',date:'2027-06-09'},
+      {type:'other',date:'2027-09-14'},{type:'other',date:'2027-09-15'},{type:'other',date:'2027-09-16'},
+      {type:'other',date:'2027-10-10'},{type:'other',date:'2027-10-11'},{type:'other',date:'2027-12-25'},{type:'other',date:'2027-12-27'}
+    ];
   }
-  html+='<div class="detail-section"><div class="det-label" style="font-size:.9rem;margin-bottom:8px;">📅 連假日期設定（影響保母薪資連假費率）</div>';
-  html+='<div style="font-size:.76rem;color:var(--tl);margin-bottom:8px;">每行一個日期，格式：YYYY-MM-DD（如 2027-02-06）。保母端薪資查詢會自動套用此清單判斷連假/平日費率。</div>';
-  html+='<textarea id="holiday-dates-input" rows="8" style="width:100%;padding:8px;border:1.5px solid var(--pk3);border-radius:8px;font-size:.78rem;box-sizing:border-box;font-family:monospace;line-height:1.8;">'+currentHolDates.join('\n')+'</textarea>';
-  html+='<div style="display:flex;gap:8px;margin-top:8px;">';
+  // 分開春節 / 一般連假
+  var _cnydates=currentHolDates.filter(function(d){return (typeof d==='object'?d.type:'other')==='cny';}).map(function(d){return typeof d==='string'?d:d.date;});
+  var _holdates=currentHolDates.filter(function(d){return (typeof d==='object'?d.type:'other')!=='cny';}).map(function(d){return typeof d==='string'?d:d.date;});
+
+  html+='<div class="detail-section"><div class="det-label" style="font-size:.9rem;margin-bottom:8px;">📅 連假日期設定（影響保母薪資費率）</div>';
+  html+='<div style="font-size:.76rem;color:var(--tl);margin-bottom:12px;">每行一個日期，格式：YYYY-MM-DD。春節費率最高，一般連假次之，平日最低。</div>';
+
+  html+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px;">';
+
+  html+='<div>'
+    +'<div style="font-size:.82rem;font-weight:800;color:#B00010;margin-bottom:5px;">🧧 春節過年日期</div>'
+    +'<div style="font-size:.7rem;color:var(--tl);margin-bottom:4px;">套用春節費率（最高）</div>'
+    +'<textarea id="holiday-cny-input" rows="8" style="width:100%;padding:8px;border:2px solid #FFBDBD;border-radius:8px;font-size:.78rem;box-sizing:border-box;font-family:monospace;line-height:1.8;">'+_cnydates.join('\n')+'</textarea>'
+    +'</div>';
+
+  html+='<div>'
+    +'<div style="font-size:.82rem;font-weight:800;color:#C05000;margin-bottom:5px;">🎊 一般連假日期</div>'
+    +'<div style="font-size:.7rem;color:var(--tl);margin-bottom:4px;">套用連假費率</div>'
+    +'<textarea id="holiday-dates-input" rows="8" style="width:100%;padding:8px;border:2px solid #FFD6A0;border-radius:8px;font-size:.78rem;box-sizing:border-box;font-family:monospace;line-height:1.8;">'+_holdates.join('\n')+'</textarea>'
+    +'</div>';
+
+  html+='</div>';
+  html+='<div style="display:flex;gap:8px;margin-top:4px;">';
   html+='<button onclick="saveHolidayDates()" style="padding:7px 18px;background:var(--pk);color:#fff;border:none;border-radius:8px;font-weight:800;cursor:pointer;font-size:.82rem;">💾 儲存連假設定</button>';
   html+='<span id="hol-dates-msg" style="font-size:.76rem;color:var(--g);line-height:2.5;"></span>';
   html+='</div></div>';
@@ -2602,7 +2617,16 @@ async function quickAssign(id,sitter){
 }
 async function confirmO(id){await dbUpdateOrder(id,{status:'已確認'});refreshAll();}
 async function doneO(id){await dbUpdateOrder(id,{status:'已完成'});refreshAll();}
-async function cancelO(id){if(!confirm('確定取消此訂單？'))return;await dbUpdateOrder(id,{status:'已取消'});refreshAll();}
+async function cancelO(id){
+  if(!confirm('確定取消此訂單？\n取消後將直接刪除此筆訂單，此操作無法復原。'))return;
+  try{
+    await _supa.from('reports').delete().eq('book_id',parseInt(id));
+    await _supa.from('owner_passwords').delete().eq('book_id',parseInt(id));
+    await _supa.from('orders').delete().eq('id',parseInt(id));
+    clearOrdersCache();
+    refreshAll();
+  }catch(e){alert('刪除失敗：'+e.message);}
+}
 async function changeStatus(id,status){
   clearOrdersCache();
   await dbUpdateOrder(id,{status});
@@ -2647,15 +2671,20 @@ function showPetDetail(bookId){
   const petHtml=renderPetDataHtml(bk.petData, bookId);
   const notesHtml=bk.petNotes?('<div style="margin-top:12px;background:#FFF8E1;border:1.5px solid #FFB800;border-radius:10px;padding:12px 14px;font-size:.84rem;line-height:1.7;"><strong style="color:#8B6000;">📝 注意事項</strong><br>'+bk.petNotes+'</div>'):'';
   document.getElementById('petDetailInner').dataset.bookId=bookId;
+  var _hasMissingPhoto=(bk.petData||[]).some(function(p){return !p.photo;});
+  var _histBtnHtml=_hasMissingPhoto
+    ?'<button onclick="autoFillPetPhotosFromHistory(\''+bookId+'\')" style="width:100%;margin-top:8px;padding:10px;background:linear-gradient(135deg,#818CF8,#6366F1);color:#fff;border:none;border-radius:12px;font-size:.85rem;font-weight:900;font-family:\'Nunito\',sans-serif;cursor:pointer;">🔍 從歷史訂單帶入照片</button>'
+    :'';
   document.getElementById('petDetailInner').innerHTML=`
     <div style="margin-bottom:8px;font-size:.82rem;color:var(--tl);">飼主：<strong>${bk.ownerName}</strong></div>
     ${petHtml}${notesHtml}
-    <button onclick="downloadPetFile((_bCache||[]).find(x=>String(x.id)===String(${bookId})))" style="width:100%;margin-top:14px;padding:11px;background:linear-gradient(135deg,#52C48A,#06C755);color:#fff;border:none;border-radius:12px;font-size:.88rem;font-weight:900;font-family:'Nunito',sans-serif;cursor:pointer;">📥 下載寵物明細</button>`;
+    ${_histBtnHtml}
+    <button onclick="downloadPetFile((_bCache||[]).find(x=>String(x.id)===String(${bookId})))" style="width:100%;margin-top:8px;padding:11px;background:linear-gradient(135deg,#52C48A,#06C755);color:#fff;border:none;border-radius:12px;font-size:.88rem;font-weight:900;font-family:'Nunito',sans-serif;cursor:pointer;">📥 下載寵物明細</button>`;
   window._petDetailBookId = parseInt(bookId)||bookId;
   document.getElementById('petDetailModal').dataset.bookId=bookId;
   document.getElementById('petDetailModal').classList.add('show');
   // 自動從同飼主歷史訂單補入缺少的寵物照片
-  autoFillPetPhotosFromHistory(bookId);
+  if(_hasMissingPhoto) autoFillPetPhotosFromHistory(bookId);
 }
 
 
@@ -3598,14 +3627,17 @@ function removeTeamMember(btn){
 }
 
 async function saveHolidayDates(){
-  var ta=document.getElementById('holiday-dates-input');
+  var taCny=document.getElementById('holiday-cny-input');
+  var taHol=document.getElementById('holiday-dates-input');
   var msg=document.getElementById('hol-dates-msg');
-  if(!ta) return;
-  var dates=ta.value.split('\n').map(function(d){return d.trim();}).filter(function(d){return /^\d{4}-\d{2}-\d{2}$/.test(d);});
+  var valid=/^\d{4}-\d{2}-\d{2}$/;
+  var cnyDates=(taCny?taCny.value:'').split('\n').map(function(d){return d.trim();}).filter(function(d){return valid.test(d);});
+  var holDates=(taHol?taHol.value:'').split('\n').map(function(d){return d.trim();}).filter(function(d){return valid.test(d);});
+  var combined=cnyDates.map(function(d){return {type:'cny',date:d};}).concat(holDates.map(function(d){return {type:'other',date:d};}));
   if(msg){msg.style.color='var(--tl)';msg.textContent='⏳ 儲存中...';}
   try{
-    await saveSiteSetting('holiday_dates',dates);
-    if(msg){msg.style.color='var(--g)';msg.textContent='✅ 已儲存 '+dates.length+' 個連假日期';}
+    await saveSiteSetting('holiday_dates',combined);
+    if(msg){msg.style.color='var(--g)';msg.textContent='✅ 已儲存（春節 '+cnyDates.length+' 天 ／ 一般連假 '+holDates.length+' 天）';}
   }catch(e){if(msg){msg.style.color='var(--r)';msg.textContent='失敗：'+e.message;}}
 }
 async function saveTeamMembers(){
@@ -8775,7 +8807,16 @@ async function quickAssign(id,sitter){
 }
 async function confirmO(id){await dbUpdateOrder(id,{status:'已確認'});refreshAll();}
 async function doneO(id){await dbUpdateOrder(id,{status:'已完成'});refreshAll();}
-async function cancelO(id){if(!confirm('確定取消此訂單？'))return;await dbUpdateOrder(id,{status:'已取消'});refreshAll();}
+async function cancelO(id){
+  if(!confirm('確定取消此訂單？\n取消後將直接刪除此筆訂單，此操作無法復原。'))return;
+  try{
+    await _supa.from('reports').delete().eq('book_id',parseInt(id));
+    await _supa.from('owner_passwords').delete().eq('book_id',parseInt(id));
+    await _supa.from('orders').delete().eq('id',parseInt(id));
+    clearOrdersCache();
+    refreshAll();
+  }catch(e){alert('刪除失敗：'+e.message);}
+}
 async function changeStatus(id,status){
   clearOrdersCache();
   await dbUpdateOrder(id,{status});
@@ -8820,15 +8861,20 @@ function showPetDetail(bookId){
   const petHtml=renderPetDataHtml(bk.petData, bookId);
   const notesHtml=bk.petNotes?('<div style="margin-top:12px;background:#FFF8E1;border:1.5px solid #FFB800;border-radius:10px;padding:12px 14px;font-size:.84rem;line-height:1.7;"><strong style="color:#8B6000;">📝 注意事項</strong><br>'+bk.petNotes+'</div>'):'';
   document.getElementById('petDetailInner').dataset.bookId=bookId;
+  var _hasMissingPhoto=(bk.petData||[]).some(function(p){return !p.photo;});
+  var _histBtnHtml=_hasMissingPhoto
+    ?'<button onclick="autoFillPetPhotosFromHistory(\''+bookId+'\')" style="width:100%;margin-top:8px;padding:10px;background:linear-gradient(135deg,#818CF8,#6366F1);color:#fff;border:none;border-radius:12px;font-size:.85rem;font-weight:900;font-family:\'Nunito\',sans-serif;cursor:pointer;">🔍 從歷史訂單帶入照片</button>'
+    :'';
   document.getElementById('petDetailInner').innerHTML=`
     <div style="margin-bottom:8px;font-size:.82rem;color:var(--tl);">飼主：<strong>${bk.ownerName}</strong></div>
     ${petHtml}${notesHtml}
-    <button onclick="downloadPetFile((_bCache||[]).find(x=>String(x.id)===String(${bookId})))" style="width:100%;margin-top:14px;padding:11px;background:linear-gradient(135deg,#52C48A,#06C755);color:#fff;border:none;border-radius:12px;font-size:.88rem;font-weight:900;font-family:'Nunito',sans-serif;cursor:pointer;">📥 下載寵物明細</button>`;
+    ${_histBtnHtml}
+    <button onclick="downloadPetFile((_bCache||[]).find(x=>String(x.id)===String(${bookId})))" style="width:100%;margin-top:8px;padding:11px;background:linear-gradient(135deg,#52C48A,#06C755);color:#fff;border:none;border-radius:12px;font-size:.88rem;font-weight:900;font-family:'Nunito',sans-serif;cursor:pointer;">📥 下載寵物明細</button>`;
   window._petDetailBookId = parseInt(bookId)||bookId;
   document.getElementById('petDetailModal').dataset.bookId=bookId;
   document.getElementById('petDetailModal').classList.add('show');
   // 自動從同飼主歷史訂單補入缺少的寵物照片
-  autoFillPetPhotosFromHistory(bookId);
+  if(_hasMissingPhoto) autoFillPetPhotosFromHistory(bookId);
 }
 
 

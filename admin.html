@@ -1355,63 +1355,65 @@ async function uploadPetProfilePhoto(bookId, petIdx, dataUrl){
 }
 
 // ── 自動從過往訂單讀取寵物照片 ──
-async function autoFillPetPhotosFromHistory(bookId){
+// 從歷史訂單帶入照片：sourceOrderId 可選，若有則直接從該訂單抓；否則按手機號搜尋
+async function autoFillPetPhotosFromHistory(bookId, sourceOrderId){
   var bk=(_bCache||[]).find(function(x){return String(x.id)===String(bookId);});
-  if(!bk||!bk.petData||!bk.petData.length) return;
-  // 只有當至少一隻寵物缺照片才需要查歷史
+  if(!bk||!bk.petData||!bk.petData.length){ alert('找不到此訂單或無寵物資料'); return; }
   var needFill=bk.petData.some(function(p){return !p.photo;});
-  if(!needFill) return;
+  if(!needFill){ alert('此訂單所有寵物都已有照片 ✅'); return; }
 
-  var phone=bk.ownerPhone||bk.phone||'';
-  if(!phone) return;
-
+  var photoMap={};
   try{
-    // 查同飼主（同手機號）的所有過往訂單
-    var res=await _supa.from('orders').select('id,pet_data,created_at')
-      .eq('owner_phone',phone)
-      .neq('id',String(bookId))
-      .order('created_at',{ascending:false})
-      .limit(20);
-    if(res.error||!res.data||!res.data.length) return;
-
-    // 建立「寵物名→照片」的歷史對照表（最新訂單優先）
-    var photoMap={};  // name → photo dataUrl/url
-    res.data.forEach(function(row){
-      var pd=row.pet_data;
-      if(typeof pd==='string'){try{pd=JSON.parse(pd);}catch(e){pd=[];}}
-      if(!Array.isArray(pd)) return;
-      pd.forEach(function(p){
-        var n=(p.name||'').trim();
-        var ph=p.photo||'';
-        if(n&&ph&&!photoMap[n]) photoMap[n]=ph;
+    if(sourceOrderId){
+      // 直接從指定訂單ID抓
+      var r2=await fetch('https://catwoli-api.catwoli6644.workers.dev/orders?id='+encodeURIComponent(sourceOrderId));
+      var d2=await r2.json();
+      var srcRows=Array.isArray(d2)?d2:(d2?[d2]:[]);
+      srcRows.forEach(function(row){
+        var pd=row.pet_data;
+        if(typeof pd==='string'){try{pd=JSON.parse(pd);}catch(e){pd=[];}}
+        if(!Array.isArray(pd)) return;
+        pd.forEach(function(p){ var n=(p.name||'').trim(); if(n&&p.photo&&!photoMap[n]) photoMap[n]=p.photo; });
       });
-    });
+    } else {
+      // 按手機號查歷史
+      var phone=bk.ownerPhone||'';
+      if(!phone){ alert('此訂單沒有手機號，無法搜尋歷史');return; }
+      var r3=await fetch('https://catwoli-api.catwoli6644.workers.dev/orders?owner_phone='+encodeURIComponent(phone));
+      var d3=await r3.json();
+      (Array.isArray(d3)?d3:[]).filter(function(row){return String(row.id)!==String(bookId);}).forEach(function(row){
+        var pd=row.pet_data;
+        if(typeof pd==='string'){try{pd=JSON.parse(pd);}catch(e){pd=[];}}
+        if(!Array.isArray(pd)) return;
+        pd.forEach(function(p){ var n=(p.name||'').trim(); if(n&&p.photo&&!photoMap[n]) photoMap[n]=p.photo; });
+      });
+    }
 
-    if(!Object.keys(photoMap).length) return;
+    if(!Object.keys(photoMap).length){ alert('找不到任何歷史寵物照片'); return; }
 
-    // 把找到的照片補回當前訂單 petData
     var changed=false;
-    bk.petData.forEach(function(p,i){
-      if(!p.photo){
-        var n=(p.name||'').trim();
-        if(n&&photoMap[n]){
-          p.photo=photoMap[n];
-          changed=true;
-          console.log('[autoFillPetPhotos] 補入',n,'的照片 from history');
-        }
-      }
+    bk.petData.forEach(function(p){
+      if(!p.photo){ var n=(p.name||'').trim(); if(n&&photoMap[n]){ p.photo=photoMap[n]; changed=true; } }
     });
 
-    if(!changed) return;
+    if(!changed){ alert('沒有名稱匹配的寵物可帶入照片'); return; }
 
     // 更新 DB
-    var upRes=await _supa.from('orders').update({pet_data:bk.petData}).eq('id',String(bookId));
-    if(upRes.error){ console.warn('[autoFillPetPhotos] DB更新失敗:',upRes.error.message); return; }
+    var upRes=await fetch('https://catwoli-api.catwoli6644.workers.dev/orders?id='+bookId,{
+      method:'PUT', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({pet_data:JSON.stringify(bk.petData)})
+    });
+    if(!upRes.ok) throw new Error('DB更新失敗 HTTP '+upRes.status);
 
-    // 重新渲染 petDetail modal
+    // 更新本機快取
+    var cached=(_bCache||[]).find(function(x){return String(x.id)===String(bookId);});
+    if(cached) cached.petData=bk.petData;
+
+    // 重新渲染
     showPetDetail(bookId);
   }catch(e){
-    console.warn('[autoFillPetPhotos] 自動填入失敗:',e.message);
+    alert('帶入照片失敗：'+e.message);
+    console.error('[autoFillPetPhotos]',e);
   }
 }
 
@@ -1766,39 +1768,57 @@ async function showVisitFillModal(bookId, phoneEnc){
   var body=document.getElementById('visitFillBody');
   var confirmBtn=document.getElementById('visitFillConfirm');
   if(!body||!confirmBtn) return;
-  body.innerHTML='<div style="color:var(--tl);padding:10px;">⏳ 搜尋同客戶舊單...</div>';
   document.getElementById('visitFillMod').style.display='flex';
   confirmBtn.disabled=true;
 
+  // 先用訂單號查詢介面
+  body.innerHTML=
+    '<div style="margin-bottom:10px;font-size:.82rem;color:var(--t);">將家訪資料填入訂單 <strong>#'+bookId+'</strong></div>'
+    +'<div style="display:flex;gap:8px;margin-bottom:12px;">'
+    +'<input id="_vfSrcId" type="text" placeholder="輸入來源訂單號" style="flex:1;padding:9px 12px;border:2px solid var(--pk3);border-radius:10px;font-size:.88rem;" onkeydown="if(event.key===\'Enter\')searchVisitFillOrder()">'
+    +'<button onclick="searchVisitFillOrder()" style="padding:9px 16px;background:var(--pk);color:#fff;border:none;border-radius:10px;font-weight:900;cursor:pointer;font-size:.84rem;">🔍 查詢</button>'
+    +'</div>'
+    +'<div id="_vfResult" style="font-size:.82rem;color:var(--tl);">輸入訂單號後點查詢，確認資料後再點「填入」</div>';
+}
+
+async function searchVisitFillOrder(){
+  var srcId=(document.getElementById('_vfSrcId')||{}).value;
+  if(!srcId){return;}
+  srcId=srcId.trim();
+  var res=document.getElementById('_vfResult');
+  var confirmBtn=document.getElementById('visitFillConfirm');
+  if(res) res.innerHTML='<div style="color:var(--tl);">⏳ 查詢中...</div>';
+  if(confirmBtn) confirmBtn.disabled=true;
+  _visitFillSource=null;
   try{
-    var phone=decodeURIComponent(phoneEnc);
-    var res=await fetch('https://catwoli-api.catwoli6644.workers.dev/orders?owner_phone='+encodeURIComponent(phone));
-    var rows=await res.json();
-    var orders=(Array.isArray(rows)?rows:[]).filter(function(r){
-      return String(r.id)!==String(bookId)&&(r.visit_notes||r.visit_date||(r.visit_photos&&r.visit_photos.length));
-    });
-
-    if(!orders.length){
-      body.innerHTML='<div style="padding:14px;color:var(--tl);text-align:center;">此客戶沒有其他含家訪資料的訂單</div>';
-      return;
+    var r=await fetch('https://catwoli-api.catwoli6644.workers.dev/orders?id='+encodeURIComponent(srcId));
+    var d=await r.json();
+    var row=Array.isArray(d)?d[0]:d;
+    if(!row||!row.id){
+      if(res) res.innerHTML='<div style="color:red;padding:10px;">找不到訂單 #'+srcId+'</div>'; return;
     }
+    var photos=[];
+    try{photos=Array.isArray(row.visit_photos)?row.visit_photos:(typeof row.visit_photos==='string'?JSON.parse(row.visit_photos||'[]'):[]);}catch(e){}
 
-    body.innerHTML='<div style="margin-bottom:10px;color:var(--tl);font-size:.78rem;">選擇要從哪筆訂單複製家訪資料，填入訂單 #'+bookId+'：</div>'
-      +orders.map(function(r){
-        var photos=[];
-        try{photos=Array.isArray(r.visit_photos)?r.visit_photos:(typeof r.visit_photos==='string'?JSON.parse(r.visit_photos||'[]'):[]);}catch(e){}
-        return '<label style="display:flex;gap:10px;padding:10px;border:1.5px solid var(--pk3);border-radius:10px;cursor:pointer;margin-bottom:8px;background:#FFF5F8;">'
-          +'<input type="radio" name="visitSrc" value="'+r.id+'" style="margin-top:2px;" onchange="selectVisitSource(this,'+JSON.stringify({notes:r.visit_notes||'',date:r.visit_date||'',photos:photos}).replace(/"/g,'&quot;')+')">'
-          +'<div>'
-          +'<div style="font-weight:800;color:var(--pk);">訂單#'+r.id+' 　'+( r.start_date||r.startDate||'')+'</div>'
-          +(r.visit_date?'<div style="font-size:.78rem;color:var(--tl);">📅 家訪日期：'+r.visit_date+'</div>':'')
-          +(r.visit_notes?'<div style="font-size:.78rem;color:#555;margin-top:2px;">📝 '+r.visit_notes.substring(0,60)+'</div>':'')
-          +(photos.length?'<div style="font-size:.76rem;color:var(--tl);">🖼 家訪照片 '+photos.length+' 張</div>':'')
-          +'</div>'
-          +'</label>';
-      }).join('');
+    _visitFillSource={notes:row.visit_notes||'',date:row.visit_date||'',photos:photos};
+
+    var petData=[];
+    try{petData=Array.isArray(row.pet_data)?row.pet_data:(typeof row.pet_data==='string'?JSON.parse(row.pet_data||'[]'):[]);}catch(e){}
+    var petNames=petData.map(function(p){return (p.name||'');}).filter(Boolean).join('、');
+
+    if(res) res.innerHTML=
+      '<div style="background:#FFF5F8;border:1.5px solid var(--pk3);border-radius:10px;padding:12px;">'
+      +'<div style="font-weight:900;color:var(--pk);margin-bottom:6px;">訂單 #'+row.id+' 　<span style="font-weight:500;color:var(--tl);">'+( row.owner_name||'')+'</span></div>'
+      +(row.start_date?'<div style="font-size:.78rem;color:var(--tl);margin-bottom:4px;">📅 服務日期：'+row.start_date+'</div>':'')
+      +(petNames?'<div style="font-size:.78rem;color:var(--tl);margin-bottom:4px;">🐾 寵物：'+petNames+'</div>':'')
+      +(row.visit_date?'<div style="font-size:.78rem;color:#0369A1;margin-bottom:4px;">🏠 家訪日期：'+row.visit_date+'</div>':'')
+      +(row.visit_notes?'<div style="font-size:.78rem;color:#555;margin-bottom:4px;">📝 '+row.visit_notes.substring(0,80)+'...</div>':'<div style="font-size:.78rem;color:#aaa;">（無家訪備註）</div>')
+      +(photos.length?'<div style="font-size:.76rem;color:var(--g);">🖼 家訪照片 '+photos.length+' 張</div>':'<div style="font-size:.76rem;color:#aaa;">（無家訪照片）</div>')
+      +'</div>';
+
+    if(confirmBtn) confirmBtn.disabled=false;
   }catch(e){
-    body.innerHTML='<div style="color:red;padding:10px;">讀取失敗：'+e.message+'</div>';
+    if(res) res.innerHTML='<div style="color:red;">查詢失敗：'+e.message+'</div>';
   }
 }
 
@@ -1813,6 +1833,7 @@ async function doVisitFill(){
   var confirmBtn=document.getElementById('visitFillConfirm');
   if(confirmBtn){confirmBtn.disabled=true;confirmBtn.textContent='⏳ 填入中...';}
   try{
+    // 填入家訪資料
     await fetch('https://catwoli-api.catwoli6644.workers.dev/orders?id='+_visitFillTarget,{
       method:'PUT',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({
@@ -1821,13 +1842,19 @@ async function doVisitFill(){
         visit_photos:JSON.stringify(_visitFillSource.photos||[])
       })
     });
+    // 若來源訂單有寵物照片，也一併帶入
+    var srcId=(document.getElementById('_vfSrcId')||{}).value;
+    if(srcId&&srcId.trim()){
+      await autoFillPetPhotosFromHistory(_visitFillTarget, srcId.trim());
+    }
     alert('✅ 家訪資料已成功填入訂單 #'+_visitFillTarget);
     document.getElementById('visitFillMod').style.display='none';
+    clearOrdersCache();
     refreshAll();
   }catch(e){
     alert('填入失敗：'+e.message);
   }finally{
-    if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='✅ 填入選擇的資料';}
+    if(confirmBtn){confirmBtn.disabled=false;confirmBtn.textContent='✅ 填入此訂單的家訪資料';}
   }
 }
 async function backfillVisitData(){
@@ -2147,7 +2174,7 @@ function buildOrderCard(bk, sCls, ownerPws){
     +'<span class="badge '+badgeCls+'">'+statusLabel+'</span>'
     +holBadge+urgBadge
     +'</div>'
-    +'<div class="order-name">'+bk.ownerName+'</div>'
+    +'<div class="order-name">'+bk.ownerName+' <span style="font-size:.7rem;color:#ccc;font-weight:500;font-family:monospace;user-select:all;">#'+bk.id+'</span></div>'
     +'<div class="order-meta">📞 '+bk.ownerPhone+(bk.ownerAddr?' ｜ 📍 '+bk.ownerAddr:'')+'</div>'
     +'<div class="order-meta">'+(bk.ownerLineId?'<span style="color:#06C755;font-weight:800;font-size:.75rem;">✅ LINE已綁定</span>':'<span style="color:#bbb;font-size:.75rem;">💬 未綁定</span>')+' ｜ 🐾 '+petSummary+' ｜ 📅 '+dateStr+' '+sessStr+'</div>'
     +(bk.homeVisitDate?'<div class="order-meta" style="color:#0369A1;font-weight:800;">🏠 家訪：'+bk.homeVisitDate+'</div>':'')
@@ -2673,18 +2700,24 @@ function showPetDetail(bookId){
   document.getElementById('petDetailInner').dataset.bookId=bookId;
   var _hasMissingPhoto=(bk.petData||[]).some(function(p){return !p.photo;});
   var _histBtnHtml=_hasMissingPhoto
-    ?'<button onclick="autoFillPetPhotosFromHistory(\''+bookId+'\')" style="width:100%;margin-top:8px;padding:10px;background:linear-gradient(135deg,#818CF8,#6366F1);color:#fff;border:none;border-radius:12px;font-size:.85rem;font-weight:900;font-family:\'Nunito\',sans-serif;cursor:pointer;">🔍 從歷史訂單帶入照片</button>'
+    ?'<div style="margin-top:8px;background:#EEF2FF;border:1.5px solid #818CF8;border-radius:12px;padding:10px 12px;">'
+     +'<div style="font-size:.78rem;font-weight:800;color:#4338CA;margin-bottom:7px;">🔍 從歷史訂單帶入照片</div>'
+     +'<div style="display:flex;gap:6px;align-items:center;">'
+     +'<input id="_petPhotoSrcId" type="text" placeholder="輸入訂單號（選填，空白＝按手機號搜尋）" style="flex:1;padding:7px 10px;border:1.5px solid #818CF8;border-radius:8px;font-size:.8rem;">'
+     +'<button onclick="autoFillPetPhotosFromHistory(\''+bookId+'\',document.getElementById(\'_petPhotoSrcId\').value.trim()||undefined)" '
+     +'style="padding:7px 14px;background:linear-gradient(135deg,#818CF8,#6366F1);color:#fff;border:none;border-radius:8px;font-size:.8rem;font-weight:900;cursor:pointer;white-space:nowrap;">帶入</button>'
+     +'</div>'
+     +'<div style="font-size:.7rem;color:#818CF8;margin-top:5px;">空白欄位 → 自動搜尋同手機號歷史訂單</div>'
+     +'</div>'
     :'';
   document.getElementById('petDetailInner').innerHTML=`
-    <div style="margin-bottom:8px;font-size:.82rem;color:var(--tl);">飼主：<strong>${bk.ownerName}</strong></div>
+    <div style="margin-bottom:8px;font-size:.82rem;color:var(--tl);">飼主：<strong>${bk.ownerName}</strong> <span style="font-size:.74rem;color:#aaa;user-select:all;">訂單 #${bookId}</span></div>
     ${petHtml}${notesHtml}
     ${_histBtnHtml}
     <button onclick="downloadPetFile((_bCache||[]).find(x=>String(x.id)===String(${bookId})))" style="width:100%;margin-top:8px;padding:11px;background:linear-gradient(135deg,#52C48A,#06C755);color:#fff;border:none;border-radius:12px;font-size:.88rem;font-weight:900;font-family:'Nunito',sans-serif;cursor:pointer;">📥 下載寵物明細</button>`;
   window._petDetailBookId = parseInt(bookId)||bookId;
   document.getElementById('petDetailModal').dataset.bookId=bookId;
   document.getElementById('petDetailModal').classList.add('show');
-  // 自動從同飼主歷史訂單補入缺少的寵物照片
-  if(_hasMissingPhoto) autoFillPetPhotosFromHistory(bookId);
 }
 
 
@@ -8425,7 +8458,7 @@ function buildOrderCard(bk, sCls, ownerPws){
     +'<span class="badge '+badgeCls+'">'+statusLabel+'</span>'
     +holBadge+urgBadge
     +'</div>'
-    +'<div class="order-name">'+bk.ownerName+'</div>'
+    +'<div class="order-name">'+bk.ownerName+' <span style="font-size:.7rem;color:#ccc;font-weight:500;font-family:monospace;user-select:all;">#'+bk.id+'</span></div>'
     +'<div class="order-meta">📞 '+bk.ownerPhone+(bk.ownerAddr?' ｜ 📍 '+bk.ownerAddr:'')+'</div>'
     +'<div class="order-meta">'+(bk.ownerLineId?'<span style="color:#06C755;font-weight:800;font-size:.75rem;">✅ LINE已綁定</span>':'<span style="color:#bbb;font-size:.75rem;">💬 未綁定</span>')+' ｜ 🐾 '+petSummary+' ｜ 📅 '+dateStr+' '+sessStr+'</div>'
     +(bk.homeVisitDate?'<div class="order-meta" style="color:#0369A1;font-weight:800;">🏠 家訪：'+bk.homeVisitDate+'</div>':'')
@@ -8863,18 +8896,24 @@ function showPetDetail(bookId){
   document.getElementById('petDetailInner').dataset.bookId=bookId;
   var _hasMissingPhoto=(bk.petData||[]).some(function(p){return !p.photo;});
   var _histBtnHtml=_hasMissingPhoto
-    ?'<button onclick="autoFillPetPhotosFromHistory(\''+bookId+'\')" style="width:100%;margin-top:8px;padding:10px;background:linear-gradient(135deg,#818CF8,#6366F1);color:#fff;border:none;border-radius:12px;font-size:.85rem;font-weight:900;font-family:\'Nunito\',sans-serif;cursor:pointer;">🔍 從歷史訂單帶入照片</button>'
+    ?'<div style="margin-top:8px;background:#EEF2FF;border:1.5px solid #818CF8;border-radius:12px;padding:10px 12px;">'
+     +'<div style="font-size:.78rem;font-weight:800;color:#4338CA;margin-bottom:7px;">🔍 從歷史訂單帶入照片</div>'
+     +'<div style="display:flex;gap:6px;align-items:center;">'
+     +'<input id="_petPhotoSrcId" type="text" placeholder="輸入訂單號（選填，空白＝按手機號搜尋）" style="flex:1;padding:7px 10px;border:1.5px solid #818CF8;border-radius:8px;font-size:.8rem;">'
+     +'<button onclick="autoFillPetPhotosFromHistory(\''+bookId+'\',document.getElementById(\'_petPhotoSrcId\').value.trim()||undefined)" '
+     +'style="padding:7px 14px;background:linear-gradient(135deg,#818CF8,#6366F1);color:#fff;border:none;border-radius:8px;font-size:.8rem;font-weight:900;cursor:pointer;white-space:nowrap;">帶入</button>'
+     +'</div>'
+     +'<div style="font-size:.7rem;color:#818CF8;margin-top:5px;">空白欄位 → 自動搜尋同手機號歷史訂單</div>'
+     +'</div>'
     :'';
   document.getElementById('petDetailInner').innerHTML=`
-    <div style="margin-bottom:8px;font-size:.82rem;color:var(--tl);">飼主：<strong>${bk.ownerName}</strong></div>
+    <div style="margin-bottom:8px;font-size:.82rem;color:var(--tl);">飼主：<strong>${bk.ownerName}</strong> <span style="font-size:.74rem;color:#aaa;user-select:all;">訂單 #${bookId}</span></div>
     ${petHtml}${notesHtml}
     ${_histBtnHtml}
     <button onclick="downloadPetFile((_bCache||[]).find(x=>String(x.id)===String(${bookId})))" style="width:100%;margin-top:8px;padding:11px;background:linear-gradient(135deg,#52C48A,#06C755);color:#fff;border:none;border-radius:12px;font-size:.88rem;font-weight:900;font-family:'Nunito',sans-serif;cursor:pointer;">📥 下載寵物明細</button>`;
   window._petDetailBookId = parseInt(bookId)||bookId;
   document.getElementById('petDetailModal').dataset.bookId=bookId;
   document.getElementById('petDetailModal').classList.add('show');
-  // 自動從同飼主歷史訂單補入缺少的寵物照片
-  if(_hasMissingPhoto) autoFillPetPhotosFromHistory(bookId);
 }
 
 
@@ -12728,7 +12767,7 @@ document.addEventListener('click',e=>{
         <div class="m-title">🏠 補填家訪資料</div>
         <div class="m-body" id="visitFillBody" style="font-size:.84rem;"></div>
         <div style="display:flex;gap:8px;margin-top:14px;">
-          <button class="btn btn-pk" id="visitFillConfirm" onclick="doVisitFill()" style="flex:1;" disabled>✅ 填入選擇的資料</button>
+          <button class="btn btn-pk" id="visitFillConfirm" onclick="doVisitFill()" style="flex:1;" disabled>✅ 填入此訂單的家訪資料</button>
           <button class="btn btn-ghost" onclick="document.getElementById('visitFillMod').style.display='none';" style="flex:1;">關閉</button>
         </div>
       </div>

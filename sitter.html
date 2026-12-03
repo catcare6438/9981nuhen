@@ -653,18 +653,9 @@ function dbRowToOrder(r){
     <div class="l-ico">🐾</div>
     <div class="l-title">保母專區</div>
     <div class="l-sub">貓窩裏 到府寵物褓姆</div>
-    <select class="l-sel" id="sitterSel">
-      <option value="">— 選擇您的名字 —</option>
-      <option value="Ying">Ying</option>
-      <option value="小語">小語</option>
-      <option value="小汶">小汶</option>
-      <option value="菓菓">菓菓</option>
-      <option value="小茹">小茹</option>
-      <option value="阿瑛">阿瑛</option>
-    </select>
-    <input class="l-in" type="password" id="sitterPw" placeholder="個人密碼" onkeydown="if(event.key==='Enter')login()">
+    <input class="l-in" type="password" id="sitterPw" placeholder="輸入個人密碼" onkeydown="if(event.key==='Enter')login()">
     <button class="l-btn" onclick="login()">登入保母專區 →</button>
-    <div class="l-err" id="loginErr">名字或密碼錯誤 🐾</div>
+    <div class="l-err" id="loginErr">密碼錯誤，請再試一次 🐾</div>
   </div>
 </div>
 
@@ -1266,24 +1257,22 @@ async function loadSitterSelect(){
   }
 }
 async function login(){
-  var sel=document.getElementById('sitterSel');
-  var name=sel.value.trim();
   var pw=document.getElementById('sitterPw').value.trim();
-  if(!name){alert('請先選擇您的名字 🐾');return;}
   if(!pw){alert('請輸入密碼');return;}
 
   var btn=document.querySelector('.l-btn');
   if(btn){btn.textContent='⏳ 驗證中...';btn.disabled=true;}
 
   try{
-    var res = await fetch('https://catwoli-api.catwoli6644.workers.dev/sitter_passwords?name='+encodeURIComponent(name));
+    // 取得所有保母密碼，依密碼自動辨識保母身分
+    var res = await fetch('https://catwoli-api.catwoli6644.workers.dev/sitter_passwords');
     if(!res.ok) throw new Error('HTTP '+res.status);
     var data = await res.json();
     if(!Array.isArray(data)||!data.length){
-      showLoginErr('找不到此保母帳號');return;
+      showLoginErr('系統無保母帳號資料，請聯絡管理員');return;
     }
-    var row=data[0];
-    if(pw!==row.password){
+    var row=data.find(function(r){return String(r.password).trim()===pw;});
+    if(!row){
       showLoginErr('密碼錯誤，請確認後再試');
       document.getElementById('sitterPw').value='';
       return;
@@ -1314,6 +1303,8 @@ function showLoginErr(msg){
 }
 function logout(){
   ME=null;
+  sessionStorage.removeItem('sitterName');
+  sessionStorage.removeItem('sitterPw');
   document.getElementById('loginScreen').style.display='flex';
   document.getElementById('mainScreen').style.display='none';
   document.getElementById('sitterPw').value='';
@@ -3250,9 +3241,8 @@ function closeM(id){document.getElementById(id).classList.remove('show');}
 
 
 
-// 動態載入保母名稱 + 自動還原登入
+// 自動還原登入
 (async function initSitter(){
-  await loadSitterSelect();
   // Try to restore session
   var savedName=sessionStorage.getItem('sitterName');
   var savedPw=sessionStorage.getItem('sitterPw');
@@ -3264,9 +3254,6 @@ function closeM(id){document.getElementById(id).classList.remove('show');}
       if(data&&data.length&&data[0].password===savedPw){
         var row=data[0];
         ME={name:row.name,displayName:row.name,info:{role:'到府褓姆',av:'🐾'}};
-        // Set select value
-        var sel=document.getElementById('sitterSel');
-        if(sel) sel.value=row.name;
         // Show main screen
         document.getElementById('loginScreen').style.display='none';
         document.getElementById('mainScreen').style.display='block';
@@ -3284,8 +3271,6 @@ function closeM(id){document.getElementById(id).classList.remove('show');}
   sessionStorage.removeItem('sitterName');
   sessionStorage.removeItem('sitterPw');
 })();
-// 更新保母清單（Worker最新）
-window.addEventListener('load', function(){ loadSitterSelect(); });
 </script>
 
 <!-- CHANGE SITTER PASSWORD MODAL -->

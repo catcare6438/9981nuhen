@@ -1010,8 +1010,8 @@ let HOL_PRICE = {companion:450,walk:350,both:750};   // 一般連假
 let CNY_PRICE = {companion:600,walk:500,both:1000};  // 春節過年
 let ADDON_PRICE={餵藥:50,點藥:50,擦藥:50,舒緩按摩:100,剪指甲:80,協助排便導尿:80,收信:30,澆花:30,倒垃圾:50,'倒垃圾(每天)':50,'倒垃圾(單次)':30};
 // ── 2026 台灣連假（行政院人事行政總處核定）──
-const CNY_HOLIDAYS   = new Set(["2026-02-14","2026-02-15","2026-02-16","2026-02-17","2026-02-18","2026-02-19","2026-02-20","2026-02-21","2026-02-22","2027-02-05","2027-02-06","2027-02-07","2027-02-08","2027-02-09","2027-02-10","2027-02-11"]);   // 春節 2026+2027   // 春節 2/14~2/22
-const OTHER_HOLIDAYS = new Set(["2026-01-01","2026-02-27","2026-02-28","2026-03-01","2026-04-03","2026-04-04","2026-04-05","2026-04-06","2026-05-01","2026-05-02","2026-05-03","2026-06-19","2026-06-20","2026-06-21","2026-09-25","2026-09-26","2026-09-27","2026-09-28","2026-10-09","2026-10-10","2026-10-11","2026-10-24","2026-10-25","2026-10-26","2026-12-25","2026-12-26","2026-12-27","2027-01-01","2027-01-02","2027-01-03","2027-02-28","2027-03-01","2027-04-03","2027-04-04","2027-04-05","2027-04-06","2027-04-30","2027-05-01","2027-06-07","2027-06-08","2027-06-09","2027-09-14","2027-09-15","2027-09-16","2027-10-10","2027-10-11","2027-12-25","2027-12-27"]);  // 其他連假 2026+2027  // 其他連假
+let CNY_HOLIDAYS   = new Set(["2026-02-14","2026-02-15","2026-02-16","2026-02-17","2026-02-18","2026-02-19","2026-02-20","2026-02-21","2026-02-22","2027-02-05","2027-02-06","2027-02-07","2027-02-08","2027-02-09","2027-02-10","2027-02-11"]);   // 春節 2026+2027   // 春節 2/14~2/22
+let OTHER_HOLIDAYS = new Set(["2026-01-01","2026-02-27","2026-02-28","2026-03-01","2026-04-03","2026-04-04","2026-04-05","2026-04-06","2026-05-01","2026-05-02","2026-05-03","2026-06-19","2026-06-20","2026-06-21","2026-09-25","2026-09-26","2026-09-27","2026-09-28","2026-10-09","2026-10-10","2026-10-11","2026-10-24","2026-10-25","2026-10-26","2026-12-25","2026-12-26","2026-12-27","2027-01-01","2027-01-02","2027-01-03","2027-02-28","2027-03-01","2027-04-03","2027-04-04","2027-04-05","2027-04-06","2027-04-30","2027-05-01","2027-06-07","2027-06-08","2027-06-09","2027-09-14","2027-09-15","2027-09-16","2027-10-10","2027-10-11","2027-12-25","2027-12-27"]);  // 其他連假 2026+2027  // 其他連假
 const ADMIN_HOLIDAYS = new Set(["2026-01-01","2026-02-14","2026-02-15","2026-02-16","2026-02-17","2026-02-18","2026-02-19","2026-02-20","2026-02-21","2026-02-22","2026-02-27","2026-02-28","2026-03-01","2026-04-03","2026-04-04","2026-04-05","2026-04-06","2026-05-01","2026-05-02","2026-05-03","2026-06-19","2026-06-20","2026-06-21","2026-09-25","2026-09-26","2026-09-27","2026-09-28","2026-10-09","2026-10-10","2026-10-11","2026-10-24","2026-10-25","2026-10-26","2026-12-25","2026-12-26","2026-12-27","2027-01-01","2027-01-02","2027-01-03","2027-02-05","2027-02-06","2027-02-07","2027-02-08","2027-02-09","2027-02-10","2027-02-11","2027-02-28","2027-03-01","2027-04-03","2027-04-04","2027-04-05","2027-04-06","2027-04-30","2027-05-01","2027-06-07","2027-06-08","2027-06-09","2027-09-14","2027-09-15","2027-09-16","2027-10-10","2027-10-11","2027-12-25","2027-12-27"]);    // 全部連假 2026+2027    // 全部連假
 const DAY_NAMES=['日','一','二','三','四','五','六'];
 const SLOT_CN={morning:'🌅早上',noon:'☀️中午',evening:'🌙晚上'};
@@ -3230,15 +3230,18 @@ async function renderSalary(){
     var pfSitter=(_siteSettings&&(_siteSettings.pet_fees_sitter||_siteSettings.pet_extra_fees))||{};
     var dayRate=Number(pfSitter.svcRate||pfSitter.rate||200);
     var holRate=Number(pfSitter.holRate||pfSitter.svcRate||300);
-    // 建立假日 Set
-    var _holSet=new Set(((_siteSettings&&_siteSettings.holiday_dates)||[]).map(function(d){return typeof d==='string'?d:(d.date||'');}));
+    var cnyRate=Number(pfSitter.cnyRate||pfSitter.holRate||pfSitter.svcRate||350);
+    // 建立假日 Set（支援 {type,date} 格式）
+    var _rawHolDates=(_siteSettings&&_siteSettings.holiday_dates)||[];
+    var _holSet=new Set(_rawHolDates.map(function(d){return typeof d==='string'?d:(d.date||'');}));
+    var _cnySet=new Set(_rawHolDates.filter(function(d){return typeof d==='object'&&d&&d.type==='cny';}).map(function(d){return d.date||'';}));
     // 取此保母的日期條目
     var _dateSlots=[];
     try{var _raw=bk.assignedTo||'';var _arr=typeof _raw==='string'?JSON.parse(_raw||'[]'):(Array.isArray(_raw)?_raw:[]);_dateSlots=_arr.filter(function(a){return a&&a.date&&(!a.sitter||a.sitter===sitterName);});}catch(e){}
-    var holSessions=0,daySessions=0,svcTotal=0;
+    var cnySessions=0,holSessions=0,daySessions=0,svcTotal=0;
     if(_dateSlots.length){
-      _dateSlots.forEach(function(ds){var cnt=(ds.slots||[]).length||1;if(_holSet.has(ds.date)){holSessions+=cnt;svcTotal+=holRate*cnt;}else{daySessions+=cnt;svcTotal+=dayRate*cnt;}});
-      sessions=holSessions+daySessions||sessions;
+      _dateSlots.forEach(function(ds){var cnt=(ds.slots||[]).length||1;if(_cnySet.has(ds.date)){cnySessions+=cnt;svcTotal+=cnyRate*cnt;}else if(_holSet.has(ds.date)){holSessions+=cnt;svcTotal+=holRate*cnt;}else{daySessions+=cnt;svcTotal+=dayRate*cnt;}});
+      sessions=cnySessions+holSessions+daySessions||sessions;
     } else {
       // fallback：無日期條目時用整單 isHoliday
       var _isHol=bk.isHoliday||false;
@@ -4166,6 +4169,15 @@ async function loadSiteSettings(){
     var ap=_siteSettings.addon_prices;
     if(Array.isArray(ap)){
       ap.forEach(function(a){ if(a.key&&a.price) ADDON_PRICE[a.key]=Number(a.price)||ADDON_PRICE[a.key]||0; });
+    }
+    // 動態更新假日集合（CNY_HOLIDAYS / OTHER_HOLIDAYS）
+    var hd=_siteSettings.holiday_dates;
+    if(Array.isArray(hd)&&hd.length){
+      var allDs=hd.map(function(d){return typeof d==='string'?d:(d&&d.date?d.date:'');}).filter(Boolean);
+      var cnyDs=hd.filter(function(d){return typeof d==='object'&&d&&d.type==='cny';}).map(function(d){return d.date||'';}).filter(Boolean);
+      var otherDs=hd.filter(function(d){return typeof d==='string'||(typeof d==='object'&&d&&d.type!=='cny');}).map(function(d){return typeof d==='string'?d:(d.date||'');}).filter(Boolean);
+      if(typeof CNY_HOLIDAYS!=='undefined'){CNY_HOLIDAYS.clear();cnyDs.forEach(function(d){CNY_HOLIDAYS.add(d);});}
+      if(typeof OTHER_HOLIDAYS!=='undefined'){OTHER_HOLIDAYS.clear();otherDs.forEach(function(d){OTHER_HOLIDAYS.add(d);});}
     }
     if(!data.length){
       await initDefaultSiteSettings();
@@ -7670,8 +7682,8 @@ let HOL_PRICE = {companion:450,walk:350,both:750};   // 一般連假
 let CNY_PRICE = {companion:600,walk:500,both:1000};  // 春節過年
 let ADDON_PRICE={餵藥:50,點藥:50,擦藥:50,舒緩按摩:100,剪指甲:80,協助排便導尿:80,收信:30,澆花:30,倒垃圾:50,'倒垃圾(每天)':50,'倒垃圾(單次)':30};
 // ── 2026 台灣連假（行政院人事行政總處核定）──
-const CNY_HOLIDAYS   = new Set(["2026-02-14","2026-02-15","2026-02-16","2026-02-17","2026-02-18","2026-02-19","2026-02-20","2026-02-21","2026-02-22","2027-02-05","2027-02-06","2027-02-07","2027-02-08","2027-02-09","2027-02-10","2027-02-11"]);   // 春節 2026+2027   // 春節 2/14~2/22
-const OTHER_HOLIDAYS = new Set(["2026-01-01","2026-02-27","2026-02-28","2026-03-01","2026-04-03","2026-04-04","2026-04-05","2026-04-06","2026-05-01","2026-05-02","2026-05-03","2026-06-19","2026-06-20","2026-06-21","2026-09-25","2026-09-26","2026-09-27","2026-09-28","2026-10-09","2026-10-10","2026-10-11","2026-10-24","2026-10-25","2026-10-26","2026-12-25","2026-12-26","2026-12-27","2027-01-01","2027-01-02","2027-01-03","2027-02-28","2027-03-01","2027-04-03","2027-04-04","2027-04-05","2027-04-06","2027-04-30","2027-05-01","2027-06-07","2027-06-08","2027-06-09","2027-09-14","2027-09-15","2027-09-16","2027-10-10","2027-10-11","2027-12-25","2027-12-27"]);  // 其他連假 2026+2027  // 其他連假
+let CNY_HOLIDAYS   = new Set(["2026-02-14","2026-02-15","2026-02-16","2026-02-17","2026-02-18","2026-02-19","2026-02-20","2026-02-21","2026-02-22","2027-02-05","2027-02-06","2027-02-07","2027-02-08","2027-02-09","2027-02-10","2027-02-11"]);   // 春節 2026+2027   // 春節 2/14~2/22
+let OTHER_HOLIDAYS = new Set(["2026-01-01","2026-02-27","2026-02-28","2026-03-01","2026-04-03","2026-04-04","2026-04-05","2026-04-06","2026-05-01","2026-05-02","2026-05-03","2026-06-19","2026-06-20","2026-06-21","2026-09-25","2026-09-26","2026-09-27","2026-09-28","2026-10-09","2026-10-10","2026-10-11","2026-10-24","2026-10-25","2026-10-26","2026-12-25","2026-12-26","2026-12-27","2027-01-01","2027-01-02","2027-01-03","2027-02-28","2027-03-01","2027-04-03","2027-04-04","2027-04-05","2027-04-06","2027-04-30","2027-05-01","2027-06-07","2027-06-08","2027-06-09","2027-09-14","2027-09-15","2027-09-16","2027-10-10","2027-10-11","2027-12-25","2027-12-27"]);  // 其他連假 2026+2027  // 其他連假
 const ADMIN_HOLIDAYS = new Set(["2026-01-01","2026-02-14","2026-02-15","2026-02-16","2026-02-17","2026-02-18","2026-02-19","2026-02-20","2026-02-21","2026-02-22","2026-02-27","2026-02-28","2026-03-01","2026-04-03","2026-04-04","2026-04-05","2026-04-06","2026-05-01","2026-05-02","2026-05-03","2026-06-19","2026-06-20","2026-06-21","2026-09-25","2026-09-26","2026-09-27","2026-09-28","2026-10-09","2026-10-10","2026-10-11","2026-10-24","2026-10-25","2026-10-26","2026-12-25","2026-12-26","2026-12-27","2027-01-01","2027-01-02","2027-01-03","2027-02-05","2027-02-06","2027-02-07","2027-02-08","2027-02-09","2027-02-10","2027-02-11","2027-02-28","2027-03-01","2027-04-03","2027-04-04","2027-04-05","2027-04-06","2027-04-30","2027-05-01","2027-06-07","2027-06-08","2027-06-09","2027-09-14","2027-09-15","2027-09-16","2027-10-10","2027-10-11","2027-12-25","2027-12-27"]);    // 全部連假 2026+2027    // 全部連假
 const DAY_NAMES=['日','一','二','三','四','五','六'];
 const SLOT_CN={morning:'🌅早上',noon:'☀️中午',evening:'🌙晚上'};
@@ -9426,15 +9438,18 @@ async function renderSalary(){
     var pfSitter=(_siteSettings&&(_siteSettings.pet_fees_sitter||_siteSettings.pet_extra_fees))||{};
     var dayRate=Number(pfSitter.svcRate||pfSitter.rate||200);
     var holRate=Number(pfSitter.holRate||pfSitter.svcRate||300);
-    // 建立假日 Set
-    var _holSet=new Set(((_siteSettings&&_siteSettings.holiday_dates)||[]).map(function(d){return typeof d==='string'?d:(d.date||'');}));
+    var cnyRate=Number(pfSitter.cnyRate||pfSitter.holRate||pfSitter.svcRate||350);
+    // 建立假日 Set（支援 {type,date} 格式）
+    var _rawHolDates=(_siteSettings&&_siteSettings.holiday_dates)||[];
+    var _holSet=new Set(_rawHolDates.map(function(d){return typeof d==='string'?d:(d.date||'');}));
+    var _cnySet=new Set(_rawHolDates.filter(function(d){return typeof d==='object'&&d&&d.type==='cny';}).map(function(d){return d.date||'';}));
     // 取此保母的日期條目
     var _dateSlots=[];
     try{var _raw=bk.assignedTo||'';var _arr=typeof _raw==='string'?JSON.parse(_raw||'[]'):(Array.isArray(_raw)?_raw:[]);_dateSlots=_arr.filter(function(a){return a&&a.date&&(!a.sitter||a.sitter===sitterName);});}catch(e){}
-    var holSessions=0,daySessions=0,svcTotal=0;
+    var cnySessions=0,holSessions=0,daySessions=0,svcTotal=0;
     if(_dateSlots.length){
-      _dateSlots.forEach(function(ds){var cnt=(ds.slots||[]).length||1;if(_holSet.has(ds.date)){holSessions+=cnt;svcTotal+=holRate*cnt;}else{daySessions+=cnt;svcTotal+=dayRate*cnt;}});
-      sessions=holSessions+daySessions||sessions;
+      _dateSlots.forEach(function(ds){var cnt=(ds.slots||[]).length||1;if(_cnySet.has(ds.date)){cnySessions+=cnt;svcTotal+=cnyRate*cnt;}else if(_holSet.has(ds.date)){holSessions+=cnt;svcTotal+=holRate*cnt;}else{daySessions+=cnt;svcTotal+=dayRate*cnt;}});
+      sessions=cnySessions+holSessions+daySessions||sessions;
     } else {
       // fallback：無日期條目時用整單 isHoliday
       var _isHol=bk.isHoliday||false;
@@ -10309,6 +10324,15 @@ async function loadSiteSettings(){
     var ap=_siteSettings.addon_prices;
     if(Array.isArray(ap)){
       ap.forEach(function(a){ if(a.key&&a.price) ADDON_PRICE[a.key]=Number(a.price)||ADDON_PRICE[a.key]||0; });
+    }
+    // 動態更新假日集合（CNY_HOLIDAYS / OTHER_HOLIDAYS）
+    var hd=_siteSettings.holiday_dates;
+    if(Array.isArray(hd)&&hd.length){
+      var allDs=hd.map(function(d){return typeof d==='string'?d:(d&&d.date?d.date:'');}).filter(Boolean);
+      var cnyDs=hd.filter(function(d){return typeof d==='object'&&d&&d.type==='cny';}).map(function(d){return d.date||'';}).filter(Boolean);
+      var otherDs=hd.filter(function(d){return typeof d==='string'||(typeof d==='object'&&d&&d.type!=='cny');}).map(function(d){return typeof d==='string'?d:(d.date||'');}).filter(Boolean);
+      if(typeof CNY_HOLIDAYS!=='undefined'){CNY_HOLIDAYS.clear();cnyDs.forEach(function(d){CNY_HOLIDAYS.add(d);});}
+      if(typeof OTHER_HOLIDAYS!=='undefined'){OTHER_HOLIDAYS.clear();otherDs.forEach(function(d){OTHER_HOLIDAYS.add(d);});}
     }
     if(!data.length){
       await initDefaultSiteSettings();

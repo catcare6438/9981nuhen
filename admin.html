@@ -2493,33 +2493,67 @@ console.log('[settings] reached pet_extra_fees section');
   var petUnit=typeof petExtraFees.unit==='number'?petExtraFees.unit:100;
   var petSvcRate=typeof petExtraFees.svcRate==='number'?petExtraFees.svcRate:200;
   var petHolRate=typeof petExtraFees.holRate==='number'?petExtraFees.holRate:(petSvcRate>0?petSvcRate+100:300);
+  var petCnyRate=typeof petExtraFees.cnyRate==='number'?petExtraFees.cnyRate:(petHolRate>0?petHolRate+50:350);
+  var timeAddon=petExtraFees.timeAddon||{t20:0,t30:0,t60:0};
   html+='<div class="detail-section">'
-    +'<div class="det-label" style="font-size:.9rem;margin-bottom:8px;">🐾 保母端薪資寵物加收（保母領的）</div>'
-    +'<div style="font-size:.76rem;color:var(--tl);margin-bottom:10px;">保母端薪資明細顯示的加收規則（超過免費隻數才加收）</div>'
-    +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">'
+    +'<div class="det-label" style="font-size:.9rem;margin-bottom:8px;">🐾 保母端薪資費率設定</div>'
+    +'<div style="font-size:.76rem;color:var(--tl);margin-bottom:10px;">設定保母每次服務薪資費率及寵物加收規則</div>'
+
+    // ── 三種費率 ──
+    +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'
     +'<div style="display:flex;align-items:center;gap:6px;background:#FFF3E0;border:1.5px solid #FFD54F;border-radius:8px;padding:6px 12px;">'
     +'<span style="font-size:.84rem;font-weight:800;color:#E65100;">☀️ 平日費率</span>'
-    +'<input type="number" id="pet-svc-rate" value="'+petSvcRate+'" min="0" step="10" style="width:75px;padding:8px;border:1.5px solid #FFB74D;border-radius:8px;font-size:.88rem;text-align:center;">'
+    +'<input type="number" id="pet-svc-rate" value="'+petSvcRate+'" min="0" step="10" style="width:70px;padding:8px;border:1.5px solid #FFB74D;border-radius:8px;font-size:.88rem;text-align:center;">'
     +'<span style="font-size:.84rem;">元/次</span>'
     +'</div>'
     +'<div style="display:flex;align-items:center;gap:6px;background:#FFF3E0;border:1.5px solid #FFD54F;border-radius:8px;padding:6px 12px;">'
-    +'<span style="font-size:.84rem;font-weight:800;color:#E65100;">🎉 連假費率</span>'
-    +'<input type="number" id="pet-hol-rate" value="'+petHolRate+'" min="0" step="10" style="width:75px;padding:8px;border:1.5px solid #FFB74D;border-radius:8px;font-size:.88rem;text-align:center;">'
+    +'<span style="font-size:.84rem;font-weight:800;color:#E65100;">🏖️ 連假費率</span>'
+    +'<input type="number" id="pet-hol-rate" value="'+petHolRate+'" min="0" step="10" style="width:70px;padding:8px;border:1.5px solid #FFB74D;border-radius:8px;font-size:.88rem;text-align:center;">'
     +'<span style="font-size:.84rem;">元/次</span>'
     +'</div>'
+    +'<div style="display:flex;align-items:center;gap:6px;background:#FFF0F0;border:1.5px solid #E63946;border-radius:8px;padding:6px 12px;">'
+    +'<span style="font-size:.84rem;font-weight:800;color:#E63946;">🧧 過年費率</span>'
+    +'<input type="number" id="pet-cny-rate" value="'+petCnyRate+'" min="0" step="10" style="width:70px;padding:8px;border:1.5px solid #E63946;border-radius:8px;font-size:.88rem;text-align:center;">'
+    +'<span style="font-size:.84rem;">元/次</span>'
+    +'</div>'
+    +'</div>'
+
+    // ── 寵物加收 ──
+    +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;">'
     +'<div style="display:flex;align-items:center;gap:6px;">'
     +'<span style="font-size:.84rem;">前</span>'
     +'<input type="number" id="pet-free-count" value="'+petFreeCount+'" min="0" max="10" style="width:60px;padding:8px;border:1.5px solid var(--pk3);border-radius:8px;font-size:.88rem;text-align:center;">'
-    +'<span style="font-size:.84rem;">隻免加收</span>'
-    +'</div>'
-    +'<div style="display:flex;align-items:center;gap:6px;">'
-    +'<span style="font-size:.84rem;">超出每隻加收</span>'
+    +'<span style="font-size:.84rem;">隻免加收，超出每隻加收</span>'
     +'<input type="number" id="pet-unit-price" value="'+petUnit+'" min="0" step="10" style="width:80px;padding:8px;border:1.5px solid var(--pk3);border-radius:8px;font-size:.88rem;text-align:center;">'
     +'<span style="font-size:.84rem;">元 / 次</span>'
     +'</div>'
-    +'<button onclick="savePetExtraFee()" style="padding:8px 16px;background:var(--pk);color:#fff;border:none;border-radius:8px;font-weight:800;cursor:pointer;font-size:.82rem;">💾 儲存</button>'
-    +'<span id="pet-extra-fee-msg" style="font-size:.76rem;color:var(--g);"></span>'
     +'</div>'
+
+    // ── 加購時間費率 ──
+    +'<div style="border-top:1px dashed var(--pk3);padding-top:12px;margin-bottom:12px;">'
+    +'<div style="font-weight:900;color:#555;font-size:.84rem;margin-bottom:8px;">⏱️ 加購時間費率（保母收費）</div>'
+    +'<div style="font-size:.74rem;color:var(--tl);margin-bottom:8px;">顧客加購延長服務時間，保母可額外收取的費用（設 0 為不開放）</div>'
+    +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">'
+    +'<div style="display:flex;align-items:center;gap:6px;background:#F3E8FF;border:1.5px solid #C084FC;border-radius:8px;padding:6px 12px;">'
+    +'<span style="font-size:.84rem;font-weight:800;color:#7C3AED;">🕐 20分鐘</span>'
+    +'<input type="number" id="time-addon-20" value="'+(timeAddon.t20||0)+'" min="0" step="10" style="width:70px;padding:8px;border:1.5px solid #C084FC;border-radius:8px;font-size:.88rem;text-align:center;">'
+    +'<span style="font-size:.84rem;">元</span>'
+    +'</div>'
+    +'<div style="display:flex;align-items:center;gap:6px;background:#F3E8FF;border:1.5px solid #C084FC;border-radius:8px;padding:6px 12px;">'
+    +'<span style="font-size:.84rem;font-weight:800;color:#7C3AED;">🕐 30分鐘</span>'
+    +'<input type="number" id="time-addon-30" value="'+(timeAddon.t30||0)+'" min="0" step="10" style="width:70px;padding:8px;border:1.5px solid #C084FC;border-radius:8px;font-size:.88rem;text-align:center;">'
+    +'<span style="font-size:.84rem;">元</span>'
+    +'</div>'
+    +'<div style="display:flex;align-items:center;gap:6px;background:#F3E8FF;border:1.5px solid #C084FC;border-radius:8px;padding:6px 12px;">'
+    +'<span style="font-size:.84rem;font-weight:800;color:#7C3AED;">🕐 1小時</span>'
+    +'<input type="number" id="time-addon-60" value="'+(timeAddon.t60||0)+'" min="0" step="10" style="width:70px;padding:8px;border:1.5px solid #C084FC;border-radius:8px;font-size:.88rem;text-align:center;">'
+    +'<span style="font-size:.84rem;">元</span>'
+    +'</div>'
+    +'</div>'
+    +'</div>'
+
+    +'<button onclick="savePetExtraFee()" style="padding:8px 18px;background:var(--pk);color:#fff;border:none;border-radius:8px;font-weight:800;cursor:pointer;font-size:.82rem;">💾 儲存</button>'
+    +'<span id="pet-extra-fee-msg" style="font-size:.76rem;color:var(--g);margin-left:10px;"></span>'
     +'</div>';
 
   console.log('[settings] reached payment_accounts section');
@@ -3704,11 +3738,15 @@ async function savePetExtraFee(){
   var unitPrice=parseInt(document.getElementById('pet-unit-price')?.value)||0;
   var svcRate=parseInt(document.getElementById('pet-svc-rate')?.value)||200;
   var holRate=parseInt(document.getElementById('pet-hol-rate')?.value)||(svcRate+100);
+  var cnyRate=parseInt(document.getElementById('pet-cny-rate')?.value)||(holRate+50);
+  var t20=parseInt(document.getElementById('time-addon-20')?.value)||0;
+  var t30=parseInt(document.getElementById('time-addon-30')?.value)||0;
+  var t60=parseInt(document.getElementById('time-addon-60')?.value)||0;
   var msg=document.getElementById('pet-extra-fee-msg');
   if(msg){msg.style.color='var(--tl)';msg.textContent='⏳ 儲存中...';}
   try{
-    await saveSiteSetting('pet_fees_sitter',{free:freeCount,unit:unitPrice,svcRate:svcRate,holRate:holRate});
-    if(msg){msg.style.color='var(--g)';msg.textContent='✅ 已儲存（平日 $'+svcRate+' / 連假 $'+holRate+'）';}
+    await saveSiteSetting('pet_fees_sitter',{free:freeCount,unit:unitPrice,svcRate:svcRate,holRate:holRate,cnyRate:cnyRate,timeAddon:{t20:t20,t30:t30,t60:t60}});
+    if(msg){msg.style.color='var(--g)';msg.textContent='✅ 已儲存（平日 $'+svcRate+' / 連假 $'+holRate+' / 過年 $'+cnyRate+'）';}
   }catch(e){
     if(msg){msg.style.color='var(--r)';msg.textContent='失敗：'+e.message;}
   }
@@ -8711,23 +8749,68 @@ function renderSettingsPage(){
   var petFreeCount=typeof petExtraFees.free==='number'?petExtraFees.free:2;
   var petUnit=typeof petExtraFees.unit==='number'?petExtraFees.unit:100;
   var petSvcRate=typeof petExtraFees.svcRate==='number'?petExtraFees.svcRate:200;
+  var petHolRate=typeof petExtraFees.holRate==='number'?petExtraFees.holRate:(petSvcRate>0?petSvcRate+100:300);
+  var petCnyRate=typeof petExtraFees.cnyRate==='number'?petExtraFees.cnyRate:(petHolRate>0?petHolRate+50:350);
+  var timeAddon=petExtraFees.timeAddon||{t20:0,t30:0,t60:0};
   html+='<div class="detail-section">'
-    +'<div class="det-label" style="font-size:.9rem;margin-bottom:8px;">🐾 保母端薪資寵物加收（保母領的）</div>'
-    +'<div style="font-size:.76rem;color:var(--tl);margin-bottom:10px;">保母端薪資明細顯示的加收規則（超過免費隻數才加收）</div>'
-    +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">'
+    +'<div class="det-label" style="font-size:.9rem;margin-bottom:8px;">🐾 保母端薪資費率設定</div>'
+    +'<div style="font-size:.76rem;color:var(--tl);margin-bottom:10px;">設定保母每次服務薪資費率及寵物加收規則</div>'
+
+    // ── 三種費率 ──
+    +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'
+    +'<div style="display:flex;align-items:center;gap:6px;background:#FFF3E0;border:1.5px solid #FFD54F;border-radius:8px;padding:6px 12px;">'
+    +'<span style="font-size:.84rem;font-weight:800;color:#E65100;">☀️ 平日費率</span>'
+    +'<input type="number" id="pet-svc-rate" value="'+petSvcRate+'" min="0" step="10" style="width:70px;padding:8px;border:1.5px solid #FFB74D;border-radius:8px;font-size:.88rem;text-align:center;">'
+    +'<span style="font-size:.84rem;">元/次</span>'
+    +'</div>'
+    +'<div style="display:flex;align-items:center;gap:6px;background:#FFF3E0;border:1.5px solid #FFD54F;border-radius:8px;padding:6px 12px;">'
+    +'<span style="font-size:.84rem;font-weight:800;color:#E65100;">🏖️ 連假費率</span>'
+    +'<input type="number" id="pet-hol-rate" value="'+petHolRate+'" min="0" step="10" style="width:70px;padding:8px;border:1.5px solid #FFB74D;border-radius:8px;font-size:.88rem;text-align:center;">'
+    +'<span style="font-size:.84rem;">元/次</span>'
+    +'</div>'
+    +'<div style="display:flex;align-items:center;gap:6px;background:#FFF0F0;border:1.5px solid #E63946;border-radius:8px;padding:6px 12px;">'
+    +'<span style="font-size:.84rem;font-weight:800;color:#E63946;">🧧 過年費率</span>'
+    +'<input type="number" id="pet-cny-rate" value="'+petCnyRate+'" min="0" step="10" style="width:70px;padding:8px;border:1.5px solid #E63946;border-radius:8px;font-size:.88rem;text-align:center;">'
+    +'<span style="font-size:.84rem;">元/次</span>'
+    +'</div>'
+    +'</div>'
+
+    // ── 寵物加收 ──
+    +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;">'
     +'<div style="display:flex;align-items:center;gap:6px;">'
     +'<span style="font-size:.84rem;">前</span>'
     +'<input type="number" id="pet-free-count" value="'+petFreeCount+'" min="0" max="10" style="width:60px;padding:8px;border:1.5px solid var(--pk3);border-radius:8px;font-size:.88rem;text-align:center;">'
-    +'<span style="font-size:.84rem;">隻免加收</span>'
-    +'</div>'
-    +'<div style="display:flex;align-items:center;gap:6px;">'
-    +'<span style="font-size:.84rem;">超出每隻加收</span>'
+    +'<span style="font-size:.84rem;">隻免加收，超出每隻加收</span>'
     +'<input type="number" id="pet-unit-price" value="'+petUnit+'" min="0" step="10" style="width:80px;padding:8px;border:1.5px solid var(--pk3);border-radius:8px;font-size:.88rem;text-align:center;">'
     +'<span style="font-size:.84rem;">元 / 次</span>'
     +'</div>'
-    +'<button onclick="savePetExtraFee()" style="padding:8px 16px;background:var(--pk);color:#fff;border:none;border-radius:8px;font-weight:800;cursor:pointer;font-size:.82rem;">💾 儲存</button>'
-    +'<span id="pet-extra-fee-msg" style="font-size:.76rem;color:var(--g);"></span>'
     +'</div>'
+
+    // ── 加購時間費率 ──
+    +'<div style="border-top:1px dashed var(--pk3);padding-top:12px;margin-bottom:12px;">'
+    +'<div style="font-weight:900;color:#555;font-size:.84rem;margin-bottom:8px;">⏱️ 加購時間費率（保母收費）</div>'
+    +'<div style="font-size:.74rem;color:var(--tl);margin-bottom:8px;">顧客加購延長服務時間，保母可額外收取的費用（設 0 為不開放）</div>'
+    +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">'
+    +'<div style="display:flex;align-items:center;gap:6px;background:#F3E8FF;border:1.5px solid #C084FC;border-radius:8px;padding:6px 12px;">'
+    +'<span style="font-size:.84rem;font-weight:800;color:#7C3AED;">🕐 20分鐘</span>'
+    +'<input type="number" id="time-addon-20" value="'+(timeAddon.t20||0)+'" min="0" step="10" style="width:70px;padding:8px;border:1.5px solid #C084FC;border-radius:8px;font-size:.88rem;text-align:center;">'
+    +'<span style="font-size:.84rem;">元</span>'
+    +'</div>'
+    +'<div style="display:flex;align-items:center;gap:6px;background:#F3E8FF;border:1.5px solid #C084FC;border-radius:8px;padding:6px 12px;">'
+    +'<span style="font-size:.84rem;font-weight:800;color:#7C3AED;">🕐 30分鐘</span>'
+    +'<input type="number" id="time-addon-30" value="'+(timeAddon.t30||0)+'" min="0" step="10" style="width:70px;padding:8px;border:1.5px solid #C084FC;border-radius:8px;font-size:.88rem;text-align:center;">'
+    +'<span style="font-size:.84rem;">元</span>'
+    +'</div>'
+    +'<div style="display:flex;align-items:center;gap:6px;background:#F3E8FF;border:1.5px solid #C084FC;border-radius:8px;padding:6px 12px;">'
+    +'<span style="font-size:.84rem;font-weight:800;color:#7C3AED;">🕐 1小時</span>'
+    +'<input type="number" id="time-addon-60" value="'+(timeAddon.t60||0)+'" min="0" step="10" style="width:70px;padding:8px;border:1.5px solid #C084FC;border-radius:8px;font-size:.88rem;text-align:center;">'
+    +'<span style="font-size:.84rem;">元</span>'
+    +'</div>'
+    +'</div>'
+    +'</div>'
+
+    +'<button onclick="savePetExtraFee()" style="padding:8px 18px;background:var(--pk);color:#fff;border:none;border-radius:8px;font-weight:800;cursor:pointer;font-size:.82rem;">💾 儲存</button>'
+    +'<span id="pet-extra-fee-msg" style="font-size:.76rem;color:var(--g);margin-left:10px;"></span>'
     +'</div>';
 
   console.log('[settings] reached payment_accounts section');
@@ -9859,11 +9942,15 @@ async function savePetExtraFee(){
   var unitPrice=parseInt(document.getElementById('pet-unit-price')?.value)||0;
   var svcRate=parseInt(document.getElementById('pet-svc-rate')?.value)||200;
   var holRate=parseInt(document.getElementById('pet-hol-rate')?.value)||(svcRate+100);
+  var cnyRate=parseInt(document.getElementById('pet-cny-rate')?.value)||(holRate+50);
+  var t20=parseInt(document.getElementById('time-addon-20')?.value)||0;
+  var t30=parseInt(document.getElementById('time-addon-30')?.value)||0;
+  var t60=parseInt(document.getElementById('time-addon-60')?.value)||0;
   var msg=document.getElementById('pet-extra-fee-msg');
   if(msg){msg.style.color='var(--tl)';msg.textContent='⏳ 儲存中...';}
   try{
-    await saveSiteSetting('pet_fees_sitter',{free:freeCount,unit:unitPrice,svcRate:svcRate,holRate:holRate});
-    if(msg){msg.style.color='var(--g)';msg.textContent='✅ 已儲存（平日 $'+svcRate+' / 連假 $'+holRate+'）';}
+    await saveSiteSetting('pet_fees_sitter',{free:freeCount,unit:unitPrice,svcRate:svcRate,holRate:holRate,cnyRate:cnyRate,timeAddon:{t20:t20,t30:t30,t60:t60}});
+    if(msg){msg.style.color='var(--g)';msg.textContent='✅ 已儲存（平日 $'+svcRate+' / 連假 $'+holRate+' / 過年 $'+cnyRate+'）';}
   }catch(e){
     if(msg){msg.style.color='var(--r)';msg.textContent='失敗：'+e.message;}
   }

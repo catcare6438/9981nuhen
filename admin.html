@@ -1367,28 +1367,89 @@ async function uploadPetProfilePhoto(bookId, petIdx, dataUrl){
   showPetDetail(bookId);
 }
 
+// ── 自動從過往訂單讀取寵物照片 ──
+async function autoFillPetPhotosFromHistory(bookId){
+  var bk=(_bCache||[]).find(function(x){return String(x.id)===String(bookId);});
+  if(!bk||!bk.petData||!bk.petData.length) return;
+  // 只有當至少一隻寵物缺照片才需要查歷史
+  var needFill=bk.petData.some(function(p){return !p.photo;});
+  if(!needFill) return;
+
+  var phone=bk.ownerPhone||bk.phone||'';
+  if(!phone) return;
+
+  try{
+    // 查同飼主（同手機號）的所有過往訂單
+    var res=await _supa.from('orders').select('id,pet_data,created_at')
+      .eq('owner_phone',phone)
+      .neq('id',String(bookId))
+      .order('created_at',{ascending:false})
+      .limit(20);
+    if(res.error||!res.data||!res.data.length) return;
+
+    // 建立「寵物名→照片」的歷史對照表（最新訂單優先）
+    var photoMap={};  // name → photo dataUrl/url
+    res.data.forEach(function(row){
+      var pd=row.pet_data;
+      if(typeof pd==='string'){try{pd=JSON.parse(pd);}catch(e){pd=[];}}
+      if(!Array.isArray(pd)) return;
+      pd.forEach(function(p){
+        var n=(p.name||'').trim();
+        var ph=p.photo||'';
+        if(n&&ph&&!photoMap[n]) photoMap[n]=ph;
+      });
+    });
+
+    if(!Object.keys(photoMap).length) return;
+
+    // 把找到的照片補回當前訂單 petData
+    var changed=false;
+    bk.petData.forEach(function(p,i){
+      if(!p.photo){
+        var n=(p.name||'').trim();
+        if(n&&photoMap[n]){
+          p.photo=photoMap[n];
+          changed=true;
+          console.log('[autoFillPetPhotos] 補入',n,'的照片 from history');
+        }
+      }
+    });
+
+    if(!changed) return;
+
+    // 更新 DB
+    var upRes=await _supa.from('orders').update({pet_data:bk.petData}).eq('id',String(bookId));
+    if(upRes.error){ console.warn('[autoFillPetPhotos] DB更新失敗:',upRes.error.message); return; }
+
+    // 重新渲染 petDetail modal
+    showPetDetail(bookId);
+  }catch(e){
+    console.warn('[autoFillPetPhotos] 自動填入失敗:',e.message);
+  }
+}
+
 // ── 🐾 快速補齊寵物資料 modal ──
 var _petQFCurrentIdx=null;
 function openPetQuickFill(bookId){
   var bk=(_bCache||[]).find(function(x){return String(x.id)===String(bookId);});
   if(!bk)return;
   var pets=JSON.parse(JSON.stringify(bk.petData&&bk.petData.length?bk.petData:[]));
+  // 舊格式修補：有 pet_data 但沒有 type 欄位 → 依 catCount/dogCount 補上 type
+  if(pets.length&&!pets.some(function(p){return p.type==='cat'||p.type==='dog';})){
+    var _cFix=bk.catCount||pets.length;
+    pets.forEach(function(p,i){p.type=i<_cFix?'cat':'dog';});
+  }
   // fallback 1：pet_data 空，用 catCount/dogCount 建立空位
   if(!pets.length){
     for(var ci=0;ci<(bk.catCount||0);ci++) pets.push({type:'cat',name:'',photo:''});
     for(var di=0;di<(bk.dogCount||0);di++) pets.push({type:'dog',name:'',photo:''});
   }
-  // fallback 2：catCount/dogCount 也是 0，改從 petName 文字欄拆名字
+  // fallback 2：全都 0，從 petName 文字欄拆解
   if(!pets.length&&bk.petName){
     var _names=(bk.petName||'').split(/[、,，\s]+/).map(function(s){return s.trim();}).filter(Boolean);
-    var _totalCats=bk.catCount||1; // 預設貓
-    var _totalDogs=bk.dogCount||0;
-    // 若 name 數量大於 catCount+dogCount，全當貓
-    var _catNames=_names.slice(0,_totalCats||_names.length);
-    var _dogNames=_names.slice(_catNames.length,_catNames.length+(_totalDogs||0));
-    _catNames.forEach(function(n){pets.push({type:'cat',name:n,photo:''}); });
-    _dogNames.forEach(function(n){pets.push({type:'dog',name:n,photo:''}); });
-    // 若都沒拆到就把整個 petName 當一隻貓
+    var _cCnt=bk.catCount||_names.length; var _dCnt=bk.dogCount||0;
+    _names.slice(0,_cCnt).forEach(function(n){pets.push({type:'cat',name:n,photo:''});});
+    _names.slice(_cCnt,_cCnt+_dCnt).forEach(function(n){pets.push({type:'dog',name:n,photo:''});});
     if(!pets.length) pets.push({type:'cat',name:bk.petName,photo:''});
   }
   window._petQFPhotos={};
@@ -2593,6 +2654,8 @@ function showPetDetail(bookId){
   window._petDetailBookId = parseInt(bookId)||bookId;
   document.getElementById('petDetailModal').dataset.bookId=bookId;
   document.getElementById('petDetailModal').classList.add('show');
+  // 自動從同飼主歷史訂單補入缺少的寵物照片
+  autoFillPetPhotosFromHistory(bookId);
 }
 
 
@@ -8764,6 +8827,8 @@ function showPetDetail(bookId){
   window._petDetailBookId = parseInt(bookId)||bookId;
   document.getElementById('petDetailModal').dataset.bookId=bookId;
   document.getElementById('petDetailModal').classList.add('show');
+  // 自動從同飼主歷史訂單補入缺少的寵物照片
+  autoFillPetPhotosFromHistory(bookId);
 }
 
 

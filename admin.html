@@ -4343,16 +4343,29 @@ async function showAutoAssignSuggest(bookIdOrEl, encodedAddrOrUndef){
   }
   // 使用 Nominatim 地理編碼（OpenStreetMap 免費 API）
   async function geocode(addr){
-    var queries=[addr, addr+', 台灣', addr+', Taiwan'];
+    // 先嘗試台灣政府地圖 geocoder（對台灣地址最準）
+    try{
+      var govUrl='https://geocode.nlsc.gov.tw/json?queryAddress='+encodeURIComponent(addr)+'&output=json';
+      var gr=await fetch(govUrl,{headers:{'Accept':'application/json'}});
+      if(gr.ok){
+        var gj=await gr.json();
+        if(gj&&gj.GeoResult&&gj.GeoResult.GeoCode){
+          var gc=gj.GeoResult.GeoCode;
+          if(gc.X&&gc.Y) return {lat:parseFloat(gc.Y),lng:parseFloat(gc.X)};
+        }
+      }
+    }catch(e){console.warn('gov geocode err:',e.message);}
+    // 備用：Nominatim (OpenStreetMap)
+    var queries=[addr+', 台灣', addr, addr+', Taiwan'];
     for(var qi=0;qi<queries.length;qi++){
       try{
-        var url='https://nominatim.openstreetmap.org/search?format=json&q='+encodeURIComponent(queries[qi])+'&countrycodes=tw&limit=1&addressdetails=0';
-        var r=await fetch(url,{headers:{'Accept-Language':'zh-TW,zh;q=0.9','User-Agent':'CatHavenAdmin/1.0'}});
+        var url='https://nominatim.openstreetmap.org/search?format=json&q='+encodeURIComponent(queries[qi])+'&countrycodes=tw&limit=1&addressdetails=0&accept-language=zh-TW';
+        var r=await fetch(url,{headers:{'Accept-Language':'zh-TW,zh;q=0.9,en;q=0.8','Accept':'application/json'}});
         if(!r.ok) continue;
         var j=await r.json();
         if(j&&j.length) return {lat:parseFloat(j[0].lat),lng:parseFloat(j[0].lon)};
-      }catch(e){console.warn('geocode err:',e.message);}
-      await new Promise(function(rv){setTimeout(rv,400);});
+      }catch(e){console.warn('nominatim err:',e.message);}
+      await new Promise(function(rv){setTimeout(rv,600);});
     }
     return null;
   }

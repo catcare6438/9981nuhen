@@ -4220,15 +4220,15 @@ function renderKanban(){
   });
 
   var cols=[
-    {key:'待確認',label:'⏳ 待確認',color:'#FFF3CD',border:'#F0C040',head:'#8B6914'},
-    {key:'已確認',label:'🏠 待家訪',color:'#E3F2FD',border:'#64B5F6',head:'#1565C0'},
-    {key:'接案中',label:'🐾 服務中',color:'#E8F5E9',border:'#81C784',head:'#2E7D32'},
-    {key:'待付款',label:'💰 待付款',color:'#FFF8E1',border:'#FFB300',head:'#E65100'},
+    {keys:['待確認'],label:'⏳ 待確認',color:'#FFF3CD',border:'#F0C040',head:'#8B6914'},
+    {keys:['已確認','待家訪'],label:'🏠 待家訪',color:'#E3F2FD',border:'#64B5F6',head:'#1565C0'},
+    {keys:['接案中'],label:'🐾 服務中',color:'#E8F5E9',border:'#81C784',head:'#2E7D32'},
+    {keys:['待付款','已付款'],label:'💰 待付款',color:'#FFF8E1',border:'#FFB300',head:'#E65100'},
   ];
 
   board.innerHTML='';
   cols.forEach(function(col){
-    var cards=allOrders.filter(function(bk){return bk.status===col.key;});
+    var cards=allOrders.filter(function(bk){return col.keys.indexOf(bk.status)>=0;});
     var colEl=document.createElement('div');
     colEl.style.cssText='flex:0 0 240px;min-height:300px;background:'+col.color+';border:2px solid '+col.border+';border-radius:12px;padding:0 0 12px;';
     colEl.dataset.status=col.key;
@@ -4239,7 +4239,7 @@ function renderKanban(){
       colEl.style.boxShadow='';
       var id=_kanbanDragId;
       if(!id) return;
-      var newStatus=col.key;
+      var newStatus=col.keys[0];
       kanbanUpdateStatus(id,newStatus);
     });
 
@@ -4332,29 +4332,34 @@ async function showAutoAssignSuggest(bookIdOrEl, encodedAddrOrUndef){
   }
   // 使用 Nominatim 地理編碼（OpenStreetMap 免費 API）
   async function geocode(addr){
-    // 先嘗試台灣政府地圖 geocoder（對台灣地址最準）
-    try{
-      var govUrl='https://geocode.nlsc.gov.tw/json?queryAddress='+encodeURIComponent(addr)+'&output=json';
-      var gr=await fetch(govUrl,{headers:{'Accept':'application/json'}});
-      if(gr.ok){
-        var gj=await gr.json();
-        if(gj&&gj.GeoResult&&gj.GeoResult.GeoCode){
-          var gc=gj.GeoResult.GeoCode;
-          if(gc.X&&gc.Y) return {lat:parseFloat(gc.Y),lng:parseFloat(gc.X)};
-        }
-      }
-    }catch(e){console.warn('gov geocode err:',e.message);}
-    // 備用：Nominatim (OpenStreetMap)
-    var queries=[addr+', 台灣', addr, addr+', Taiwan'];
+    // 預處理：若地址未包含城市，補上高雄市
+    var a=addr.trim();
+    var hasTWCity=/^(台北|臺北|新北|桃園|台中|臺中|台南|臺南|高雄|基隆|新竹|苗栗|彰化|南投|雲林|嘉義|屏東|宜蘭|花蓮|台東|臺東|澎湖|金門|連江)/.test(a);
+    var fullAddr = hasTWCity ? a : '高雄市'+a;
+    // 多種查詢格式嘗試
+    var queries=[
+      fullAddr+', 台灣',
+      fullAddr,
+      a+', 台灣',
+      a+', Kaohsiung, Taiwan',
+    ];
     for(var qi=0;qi<queries.length;qi++){
       try{
-        var url='https://nominatim.openstreetmap.org/search?format=json&q='+encodeURIComponent(queries[qi])+'&countrycodes=tw&limit=1&addressdetails=0&accept-language=zh-TW';
+        var url='https://nominatim.openstreetmap.org/search?format=json&q='+encodeURIComponent(queries[qi])+'&countrycodes=tw&limit=3&addressdetails=1&accept-language=zh-TW';
         var r=await fetch(url,{headers:{'Accept-Language':'zh-TW,zh;q=0.9,en;q=0.8','Accept':'application/json'}});
         if(!r.ok) continue;
         var j=await r.json();
-        if(j&&j.length) return {lat:parseFloat(j[0].lat),lng:parseFloat(j[0].lon)};
-      }catch(e){console.warn('nominatim err:',e.message);}
-      await new Promise(function(rv){setTimeout(rv,600);});
+        if(j&&j.length){
+          // 優先選 Kaohsiung 結果
+          var kh=j.find(function(x){
+            var d=x.display_name||'';
+            return d.indexOf('高雄')>=0||d.indexOf('Kaohsiung')>=0;
+          });
+          var pick=kh||j[0];
+          return {lat:parseFloat(pick.lat),lng:parseFloat(pick.lon)};
+        }
+      }catch(e){console.warn('geocode err['+qi+']:',e.message);}
+      await new Promise(function(rv){setTimeout(rv,700);});
     }
     return null;
   }

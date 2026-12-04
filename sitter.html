@@ -1311,6 +1311,14 @@ function showLoginErr(msg){
   var el=document.getElementById('loginErr');
   if(el){el.style.display='block';el.textContent=msg;}
 }
+function openMapsNav(encodedAddr){
+  if(!encodedAddr){alert('此訂單未填寫地址');return;}
+  var addr=decodeURIComponent(encodedAddr);
+  // 優先嘗試 Google Maps app，fallback 到 web
+  var url='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(addr)+'&travelmode=driving';
+  window.open(url,'_blank');
+}
+
 function logout(){
   ME=null;
   sessionStorage.removeItem('sitterName');
@@ -1674,6 +1682,7 @@ async function renderCases(){
         <button class="abtn" style="background:#F0FFF4;border-color:#52C48A;color:#1A7A4A;" onclick="showSitterPetDetail(${b.id})">🐾 寵物資料</button>
         <button class="abtn ab-g" onclick="openReport(${b.id},this.dataset.pet)" data-pet="${(_petArr.length?_petArr.map(p=>p.name||'寵物').join('、'):(b.petName||'寵物')).replace(/"/g,'&quot;')}">📝 新增回報</button>
         <button class="abtn ab-p" onclick="viewHistory(${b.id})">📋 查看回報（${rCount}）</button>
+        ${b.ownerAddr?`<button class="abtn" style="background:#E3F2FD;border-color:#90CAF9;color:#1565C0;" onclick="openMapsNav('${encodeURIComponent(b.ownerAddr||'')}')">🗺️ 導航前往</button>`:''}
       </div>
     </div>`;
   }).join('');

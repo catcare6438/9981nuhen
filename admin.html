@@ -4343,12 +4343,17 @@ async function showAutoAssignSuggest(bookIdOrEl, encodedAddrOrUndef){
   }
   // 使用 Nominatim 地理編碼（OpenStreetMap 免費 API）
   async function geocode(addr){
-    try{
-      var url='https://nominatim.openstreetmap.org/search?format=json&q='+encodeURIComponent(addr)+'&countrycodes=tw&limit=1';
-      var r=await fetch(url,{headers:{'Accept-Language':'zh-TW','User-Agent':'CatHavenAdmin/1.0'}});
-      var j=await r.json();
-      if(j&&j.length) return {lat:parseFloat(j[0].lat),lng:parseFloat(j[0].lon)};
-    }catch(e){}
+    var queries=[addr, addr+', 台灣', addr+', Taiwan'];
+    for(var qi=0;qi<queries.length;qi++){
+      try{
+        var url='https://nominatim.openstreetmap.org/search?format=json&q='+encodeURIComponent(queries[qi])+'&countrycodes=tw&limit=1&addressdetails=0';
+        var r=await fetch(url,{headers:{'Accept-Language':'zh-TW,zh;q=0.9','User-Agent':'CatHavenAdmin/1.0'}});
+        if(!r.ok) continue;
+        var j=await r.json();
+        if(j&&j.length) return {lat:parseFloat(j[0].lat),lng:parseFloat(j[0].lon)};
+      }catch(e){console.warn('geocode err:',e.message);}
+      await new Promise(function(rv){setTimeout(rv,400);});
+    }
     return null;
   }
   function haversine(lat1,lng1,lat2,lng2){
@@ -4361,7 +4366,21 @@ async function showAutoAssignSuggest(bookIdOrEl, encodedAddrOrUndef){
   // 客戶地址geocode
   var custCoord=await geocode(customerAddr);
   if(!custCoord){
-    if(resultEl) resultEl.innerHTML='<span style="color:#E65100;">⚠️ 無法解析客戶地址，請確認地址格式正確</span>';
+    if(resultEl) resultEl.textContent='';
+    var sitterHomes2=(_siteSettings&&_siteSettings.sitter_homes)||[];
+    var fallHtml='<div id="autoAssignModal" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;">'
+      +'<div style="background:#fff;border-radius:16px;padding:24px;max-width:420px;width:100%;box-shadow:0 8px 40px rgba(0,0,0,.18);">'
+      +'<div style="font-weight:900;font-size:1rem;color:#8B4B6B;margin-bottom:4px;">🗺️ 保母住家一覽</div>'
+      +'<div style="font-size:.78rem;color:#E65100;margin-bottom:12px;">⚠️ 自動計算距離失敗（請確認為完整台灣地址），改為人工比對</div>'
+      +'<div style="font-size:.78rem;color:#555;margin-bottom:12px;">📍 客戶：'+customerAddr+'</div>';
+    sitterHomes2.forEach(function(sh){
+      var mapsUrl='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(sh.addr)+'&destination='+encodeURIComponent(customerAddr)+'&travelmode=driving';
+      fallHtml+='<div style="padding:8px 12px;border-radius:9px;margin-bottom:7px;background:#f9f9f9;border:1.5px solid #eee;display:flex;justify-content:space-between;align-items:center;">'
+        +'<div><div style="font-weight:800;font-size:.88rem;">'+sh.name+'</div><div style="font-size:.74rem;color:#888;">'+sh.addr+'</div></div>'
+        +'<a href="'+mapsUrl+'" target="_blank" style="font-size:.75rem;color:#1565C0;white-space:nowrap;text-decoration:none;">導航 ↗</a></div>';
+    });
+    fallHtml+='<button onclick="document.getElementById(\'autoAssignModal\').remove()" style="margin-top:12px;width:100%;padding:10px;background:#8B4B6B;color:#fff;border:none;border-radius:10px;font-weight:800;cursor:pointer;">關閉</button></div></div>';
+    document.body.insertAdjacentHTML('beforeend',fallHtml);
     return;
   }
   // 各保母地址geocode
@@ -5873,6 +5892,169 @@ function efCalcEl(input){
 
     function showQuotePDF(bookId){
       var bk=(_bCache||[]).find(function(x){return String(x.id)===String(bookId);});
+      if(!bk){alert('找不到訂單');return;}
+      var cal=calcBv2(bk);
+      var SN=Object.assign({companion:'到府陪伴',walk:'散步服務',both:'陪伴＋散步'},typeof SVC_NAME!=='undefined'?SVC_NAME:{});
+      var AN=Object.assign({餵藥:50,點藥:50,擦藥:50,舒緩按摩:100,剪指甲:80,協助排便導尿:80,收信:30,澆花:30,倒垃圾:50},typeof ADDON_PRICE!=='undefined'?ADDON_PRICE:{});
+      var petArr=(bk.petData||[]);
+      var petNamesStr=petArr.map(function(p){return p.name||'';}).filter(Boolean).join('、');
+      if(!petNamesStr) petNamesStr=(bk.petName||'').trim()||'(未填)';
+      var svcDisplay=(bk.services||[]).map(function(k){return SN[k]||k;}).join('、')||'(未填)';
+      var dateDisplay='';
+      if(bk.startDate) dateDisplay=bk.startDate+(bk.endDate&&bk.endDate!==bk.startDate?' ～ '+bk.endDate:'');
+      var sitters=[];
+      try{
+        var assigns=typeof parseAssignments==='function'?parseAssignments(bk.assignedTo||''):[];
+        assigns.forEach(function(a){if(a.sitter&&sitters.indexOf(a.sitter)<0) sitters.push(a.sitter);});
+      }catch(e){}
+      var sitterDisplay=sitters.length?sitters.join('、'):'(待指派)';
+      // 下單日期
+      var orderDateStr='';
+      if(bk.ts){
+        var d;
+        if(typeof bk.ts==='string'&&bk.ts.indexOf('-')>0){
+          d=new Date(bk.ts);
+        } else {
+          var tsNum=parseInt(bk.ts);
+          d=new Date(isNaN(tsNum)?bk.ts:tsNum);
+        }
+        if(d&&!isNaN(d.getTime())) orderDateStr=d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日';
+      }
+      if(!orderDateStr){var now2=new Date();orderDateStr=now2.getFullYear()+'年'+(now2.getMonth()+1)+'月'+now2.getDate()+'日';}
+      // 費用明細
+      var rows='';
+      var normSessions=cal.normSessions||0;
+      var holSessions=cal.holSessions||0;
+      var cnySessions=cal.cnySessions||0;
+      (bk.services||[]).forEach(function(k){
+        var sn=SN[k]||k;
+        var sp=typeof SVC_PRICE!=='undefined'?(SVC_PRICE[k]||0):0;
+        var hp=typeof HOL_PRICE!=='undefined'?(HOL_PRICE[k]||0):0;
+        var cp=typeof CNY_PRICE!=='undefined'?(CNY_PRICE[k]||0):0;
+        if(cnySessions>0) rows+='<tr><td>'+sn+'（春節）</td><td>'+cnySessions+'次</td><td>$'+cp+'</td><td>$'+(cnySessions*cp)+'</td></tr>';
+        if(holSessions>0) rows+='<tr><td>'+sn+'（連假）</td><td>'+holSessions+'次</td><td>$'+hp+'</td><td>$'+(holSessions*hp)+'</td></tr>';
+        if(normSessions>0) rows+='<tr><td>'+sn+'（平日）</td><td>'+normSessions+'次</td><td>$'+sp+'</td><td>$'+(normSessions*sp)+'</td></tr>';
+      });
+      // 多隻毛孩加收（顯示單價×次數）
+      if(cal.extraSub>0){
+        var totalPetCount=(bk.catCount||0)+(bk.dogCount||0);
+        var _pf=typeof getPetExtraFee==='function'?getPetExtraFee():{free:2,unit:100};
+        var unitExtra=typeof calcPetExtra==='function'?calcPetExtra(totalPetCount,_pf):(_pf.unit||100);
+        var totSess=cal.totalSessions||1;
+        rows+='<tr><td>多隻毛孩加收（共'+totalPetCount+'隻）</td><td>'+totSess+'次</td><td>$'+unitExtra+'</td><td>$'+cal.extraSub+'</td></tr>';
+      }
+      // 加購服務（逐項展開）
+      var addonItemsArr=bk.addonItems||[];
+      if(addonItemsArr.length){
+        addonItemsArr.forEach(function(item){
+          if(!item.name) return;
+          var unitP=(AN[item.name]||50)*(item.qty||1);
+          var sd=item.startDate||bk.startDate||'';
+          var ed=item.endDate||bk.endDate||sd;
+          var itemDays=1;
+          if(sd&&ed){var d1=new Date(sd),d2=new Date(ed);if(!isNaN(d1)&&!isNaN(d2)&&d2>=d1) itemDays=Math.round((d2-d1)/86400000)+1;}
+          var slotCount=(item.slots&&item.slots.length)?item.slots.length:3;
+          var itemSessions=itemDays*slotCount;
+          var itemTotal=unitP*itemSessions;
+          rows+='<tr><td>加購：'+item.name+(item.qty>1?' ×'+item.qty:'')+'</td><td>'+itemSessions+'次</td><td>$'+unitP+'</td><td>$'+itemTotal+'</td></tr>';
+        });
+      } else if(bk.addons&&bk.addons.length){
+        bk.addons.forEach(function(a){
+          var nm=a;
+          rows+='<tr><td>加購：'+nm+'</td><td>-</td><td>-</td><td>-</td></tr>';
+        });
+      }
+      if(cal.transportTotal>0) rows+='<tr><td>交通費</td><td>-</td><td>-</td><td>$'+cal.transportTotal+'</td></tr>';
+      if(cal.urgent>0) rows+='<tr><td>緊急加收</td><td>-</td><td>-</td><td>$'+cal.urgent+'</td></tr>';
+      if(cal.sitterExtraTotal>0) rows+='<tr><td>保母額外費用</td><td>-</td><td>-</td><td>$'+cal.sitterExtraTotal+'</td></tr>';
+      if(cal.manualAdj&&cal.manualAdj!==0) rows+='<tr><td>調整金額</td><td>-</td><td>-</td><td>$'+cal.manualAdj+'</td></tr>';
+      var totalAmt=cal.total||0;
+      var html='<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8">'
+        +'<title>貓窩裏 報價單</title>'
+        +'<style>'
+        +'*{box-sizing:border-box;margin:0;padding:0;}'
+        +'body{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#f5f5f5;color:#333;}'
+        +'@page{size:A4;margin:12mm;}'
+        +'@media print{.no-print{display:none!important;}body{background:#fff;}.page{box-shadow:none;margin:0;padding:12mm;}}'
+        +'.page{width:210mm;min-height:297mm;padding:14mm 15mm;margin:0 auto;background:#fff;box-shadow:0 2px 16px rgba(0,0,0,.12);}'
+        +'.header{display:flex;align-items:center;gap:18px;border-bottom:3px solid #c8a0a0;padding-bottom:14px;margin-bottom:14px;}'
+        +'.logo-area{flex:0 0 110px;text-align:center;}'
+        +'.logo-text{font-size:34px;color:#8B4B6B;font-weight:900;line-height:1.1;letter-spacing:4px;}'
+        +'.logo-sub{font-size:10px;color:#a0708a;margin-top:4px;letter-spacing:2px;}'
+        +'.logo-line{width:60px;height:2px;background:#c8a0a0;margin:5px auto;}'
+        +'.info-area{flex:1;display:grid;grid-template-columns:auto 1fr auto 1fr;gap:5px 14px;font-size:12.5px;align-items:center;}'
+        +'.info-label{color:#8B4B6B;font-weight:700;white-space:nowrap;}'
+        +'.info-val{color:#333;}'
+        +'.doc-title{text-align:center;font-size:20px;font-weight:900;color:#8B4B6B;letter-spacing:6px;margin:10px 0 14px;}'
+        +'table{width:100%;border-collapse:collapse;margin-bottom:12px;font-size:12.5px;}'
+        +'thead tr{background:#8B4B6B;color:#fff;}'
+        +'th{padding:7px 10px;text-align:left;border:1px solid #c8a0a0;}'
+        +'td{border:1px solid #d4a0b8;padding:6px 10px;}'
+        +'tfoot tr{background:#f9f0f4;font-weight:700;}'
+        +'.section-title{font-size:12.5px;font-weight:700;color:#8B4B6B;border-left:4px solid #c8a0a0;padding-left:8px;margin:12px 0 7px;}'
+        +'.policy{font-size:11px;color:#444;line-height:1.85;}'
+        +'.policy p{margin-bottom:3px;}'
+        +'.sigs{display:flex;gap:40px;margin-top:20px;}'
+        +'.sig-box{flex:1;border-top:1.5px solid #c8a0a0;padding-top:7px;text-align:center;font-size:11.5px;color:#8B4B6B;}'
+        +'.sig-space{height:46px;}'
+        +'.footer-note{text-align:center;font-size:9.5px;color:#aaa;margin-top:16px;border-top:1px solid #eee;padding-top:7px;}'
+        +'.print-btn{display:block;margin:14px auto 10px;padding:9px 36px;background:#8B4B6B;color:#fff;border:none;border-radius:8px;font-size:14px;cursor:pointer;}'
+        +'</style></head><body>'
+        +'<button class="print-btn no-print" onclick="window.print()">🖨️ 列印 / 儲存PDF</button>'
+        +'<div class="page">'
+        +'<div class="header">'
+        +'<div class="logo-area"><div class="logo-text">貓窩裏</div><div class="logo-line"></div><div class="logo-sub">寵物保母服務</div></div>'
+        +'<div class="info-area">'
+        +'<span class="info-label">下單日期</span><span class="info-val">'+orderDateStr+'</span>'
+        +'<span class="info-label">聯絡電話</span><span class="info-val">'+(bk.ownerPhone||'')+'</span>'
+        +'<span class="info-label">客戶姓名</span><span class="info-val">'+(bk.ownerName||'')+'</span>'
+        +'<span class="info-label">毛孩名字</span><span class="info-val">'+petNamesStr+'</span>'
+        +'<span class="info-label">指定保母</span><span class="info-val">'+sitterDisplay+'</span>'
+        +'<span class="info-label">服務項目</span><span class="info-val">'+svcDisplay+'</span>'
+        +'<span class="info-label">服務日期</span><span class="info-val">'+dateDisplay+'</span>'
+        +'</div>'
+        +'</div>'
+        +'<div class="doc-title">服 務 報 價 單</div>'
+        +'<table>'
+        +'<thead><tr><th>服務項目</th><th>次數</th><th>單價</th><th>小計</th></tr></thead>'
+        +'<tbody>'+rows+'</tbody>'
+        +'<tfoot><tr><td colspan="3" style="text-align:right;">合計金額</td><td><strong>$'+totalAmt+'</strong></td></tr></tfoot>'
+        +'</table>'
+        +'<div class="section-title">📋 服務說明與注意事項</div>'
+        +'<div class="policy">'
+        +'<p>若因行程變動需『取消或改期』</p>'
+        +'<p>▲服務5日前告知，可協助改期一次。▲1日內取消，酌收300空檔費。</p>'
+        +'<p>家訪後確定由貓窩服務~請於兩日內轉帳【全額】費用，作為預定褓姆檔期。</p>'
+        +'<p>🔺因檔期已為您保留，褓姆無法安排其他案件，固需提前收取費用</p>'
+        +'<p>&nbsp;</p>'
+        +'<p>若服務期間發生不可預期之天災或因寵物『健康&amp;行為狀況』需提前結束</p>'
+        +'<p>🔺可依實際照護天數退款。</p>'
+        +'<p>🔺其他無故突然取消，僅接受延期使用述不退款。</p>'
+        +'<p>&nbsp;</p>'
+        +'<p>如遇因政府『停班停課&amp;颱風影響航班』之不可預期之因素</p>'
+        +'<p>1. 導致雇主行程變動，可接受全額退款（需提供行程延誤截圖之證明）</p>'
+        +'<p>2. 若當日仍需保母到府，則會依通勤補貼協商</p>'
+        +'<p>🔺因路途安危，將額外請款單趟$200之款項作為計程車車資補貼</p>'
+        +'<p>&nbsp;</p>'
+        +'<p>如發生緊急醫療狀況，將第一時間聯繫飼主並依授權協議處理</p>'
+        +'<p>🔺相關醫療與交通費用由飼主負擔。</p>'
+        +'<p>🔺飼主需當日【自行匯款】給動物醫院（保母不代墊費用）</p>'
+        +'<p>🔺交通費與臨時帶看費用需當日結清</p>'
+        +'<p>&nbsp;</p>'
+        +'<p>飼主可自行留底保存。🔺若日後有爭議，此收據可做有效行使合約。</p>'
+        +'</div>'
+        +'<div class="sigs">'
+        +'<div class="sig-box"><div class="sig-space"></div>飼主簽名／日期</div>'
+        +'<div class="sig-box"><div class="sig-space"></div>保母（'+sitterDisplay+'）簽名／日期</div>'
+        +'</div>'
+        +'<div class="footer-note">貓窩裏寵物保母 · 此報價單由系統自動產生，如有疑問請聯絡我們</div>'
+        +'</div></body></html>';
+      var w=window.open('','_blank','width=870,height=1120');
+      if(!w){alert('請允許彈出視窗以顯示報價單');return;}
+      w.document.write(html);w.document.close();
+    }
+
+);
       if(!bk){alert('找不到訂單');return;}
       // ── 費用計算（使用正式 calcBv2）──
       var cal=calcBv2(bk);
@@ -12262,6 +12444,169 @@ function efCalcEl(input){
 
     function showQuotePDF(bookId){
       var bk=(_bCache||[]).find(function(x){return String(x.id)===String(bookId);});
+      if(!bk){alert('找不到訂單');return;}
+      var cal=calcBv2(bk);
+      var SN=Object.assign({companion:'到府陪伴',walk:'散步服務',both:'陪伴＋散步'},typeof SVC_NAME!=='undefined'?SVC_NAME:{});
+      var AN=Object.assign({餵藥:50,點藥:50,擦藥:50,舒緩按摩:100,剪指甲:80,協助排便導尿:80,收信:30,澆花:30,倒垃圾:50},typeof ADDON_PRICE!=='undefined'?ADDON_PRICE:{});
+      var petArr=(bk.petData||[]);
+      var petNamesStr=petArr.map(function(p){return p.name||'';}).filter(Boolean).join('、');
+      if(!petNamesStr) petNamesStr=(bk.petName||'').trim()||'(未填)';
+      var svcDisplay=(bk.services||[]).map(function(k){return SN[k]||k;}).join('、')||'(未填)';
+      var dateDisplay='';
+      if(bk.startDate) dateDisplay=bk.startDate+(bk.endDate&&bk.endDate!==bk.startDate?' ～ '+bk.endDate:'');
+      var sitters=[];
+      try{
+        var assigns=typeof parseAssignments==='function'?parseAssignments(bk.assignedTo||''):[];
+        assigns.forEach(function(a){if(a.sitter&&sitters.indexOf(a.sitter)<0) sitters.push(a.sitter);});
+      }catch(e){}
+      var sitterDisplay=sitters.length?sitters.join('、'):'(待指派)';
+      // 下單日期
+      var orderDateStr='';
+      if(bk.ts){
+        var d;
+        if(typeof bk.ts==='string'&&bk.ts.indexOf('-')>0){
+          d=new Date(bk.ts);
+        } else {
+          var tsNum=parseInt(bk.ts);
+          d=new Date(isNaN(tsNum)?bk.ts:tsNum);
+        }
+        if(d&&!isNaN(d.getTime())) orderDateStr=d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日';
+      }
+      if(!orderDateStr){var now2=new Date();orderDateStr=now2.getFullYear()+'年'+(now2.getMonth()+1)+'月'+now2.getDate()+'日';}
+      // 費用明細
+      var rows='';
+      var normSessions=cal.normSessions||0;
+      var holSessions=cal.holSessions||0;
+      var cnySessions=cal.cnySessions||0;
+      (bk.services||[]).forEach(function(k){
+        var sn=SN[k]||k;
+        var sp=typeof SVC_PRICE!=='undefined'?(SVC_PRICE[k]||0):0;
+        var hp=typeof HOL_PRICE!=='undefined'?(HOL_PRICE[k]||0):0;
+        var cp=typeof CNY_PRICE!=='undefined'?(CNY_PRICE[k]||0):0;
+        if(cnySessions>0) rows+='<tr><td>'+sn+'（春節）</td><td>'+cnySessions+'次</td><td>$'+cp+'</td><td>$'+(cnySessions*cp)+'</td></tr>';
+        if(holSessions>0) rows+='<tr><td>'+sn+'（連假）</td><td>'+holSessions+'次</td><td>$'+hp+'</td><td>$'+(holSessions*hp)+'</td></tr>';
+        if(normSessions>0) rows+='<tr><td>'+sn+'（平日）</td><td>'+normSessions+'次</td><td>$'+sp+'</td><td>$'+(normSessions*sp)+'</td></tr>';
+      });
+      // 多隻毛孩加收（顯示單價×次數）
+      if(cal.extraSub>0){
+        var totalPetCount=(bk.catCount||0)+(bk.dogCount||0);
+        var _pf=typeof getPetExtraFee==='function'?getPetExtraFee():{free:2,unit:100};
+        var unitExtra=typeof calcPetExtra==='function'?calcPetExtra(totalPetCount,_pf):(_pf.unit||100);
+        var totSess=cal.totalSessions||1;
+        rows+='<tr><td>多隻毛孩加收（共'+totalPetCount+'隻）</td><td>'+totSess+'次</td><td>$'+unitExtra+'</td><td>$'+cal.extraSub+'</td></tr>';
+      }
+      // 加購服務（逐項展開）
+      var addonItemsArr=bk.addonItems||[];
+      if(addonItemsArr.length){
+        addonItemsArr.forEach(function(item){
+          if(!item.name) return;
+          var unitP=(AN[item.name]||50)*(item.qty||1);
+          var sd=item.startDate||bk.startDate||'';
+          var ed=item.endDate||bk.endDate||sd;
+          var itemDays=1;
+          if(sd&&ed){var d1=new Date(sd),d2=new Date(ed);if(!isNaN(d1)&&!isNaN(d2)&&d2>=d1) itemDays=Math.round((d2-d1)/86400000)+1;}
+          var slotCount=(item.slots&&item.slots.length)?item.slots.length:3;
+          var itemSessions=itemDays*slotCount;
+          var itemTotal=unitP*itemSessions;
+          rows+='<tr><td>加購：'+item.name+(item.qty>1?' ×'+item.qty:'')+'</td><td>'+itemSessions+'次</td><td>$'+unitP+'</td><td>$'+itemTotal+'</td></tr>';
+        });
+      } else if(bk.addons&&bk.addons.length){
+        bk.addons.forEach(function(a){
+          var nm=a;
+          rows+='<tr><td>加購：'+nm+'</td><td>-</td><td>-</td><td>-</td></tr>';
+        });
+      }
+      if(cal.transportTotal>0) rows+='<tr><td>交通費</td><td>-</td><td>-</td><td>$'+cal.transportTotal+'</td></tr>';
+      if(cal.urgent>0) rows+='<tr><td>緊急加收</td><td>-</td><td>-</td><td>$'+cal.urgent+'</td></tr>';
+      if(cal.sitterExtraTotal>0) rows+='<tr><td>保母額外費用</td><td>-</td><td>-</td><td>$'+cal.sitterExtraTotal+'</td></tr>';
+      if(cal.manualAdj&&cal.manualAdj!==0) rows+='<tr><td>調整金額</td><td>-</td><td>-</td><td>$'+cal.manualAdj+'</td></tr>';
+      var totalAmt=cal.total||0;
+      var html='<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8">'
+        +'<title>貓窩裏 報價單</title>'
+        +'<style>'
+        +'*{box-sizing:border-box;margin:0;padding:0;}'
+        +'body{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#f5f5f5;color:#333;}'
+        +'@page{size:A4;margin:12mm;}'
+        +'@media print{.no-print{display:none!important;}body{background:#fff;}.page{box-shadow:none;margin:0;padding:12mm;}}'
+        +'.page{width:210mm;min-height:297mm;padding:14mm 15mm;margin:0 auto;background:#fff;box-shadow:0 2px 16px rgba(0,0,0,.12);}'
+        +'.header{display:flex;align-items:center;gap:18px;border-bottom:3px solid #c8a0a0;padding-bottom:14px;margin-bottom:14px;}'
+        +'.logo-area{flex:0 0 110px;text-align:center;}'
+        +'.logo-text{font-size:34px;color:#8B4B6B;font-weight:900;line-height:1.1;letter-spacing:4px;}'
+        +'.logo-sub{font-size:10px;color:#a0708a;margin-top:4px;letter-spacing:2px;}'
+        +'.logo-line{width:60px;height:2px;background:#c8a0a0;margin:5px auto;}'
+        +'.info-area{flex:1;display:grid;grid-template-columns:auto 1fr auto 1fr;gap:5px 14px;font-size:12.5px;align-items:center;}'
+        +'.info-label{color:#8B4B6B;font-weight:700;white-space:nowrap;}'
+        +'.info-val{color:#333;}'
+        +'.doc-title{text-align:center;font-size:20px;font-weight:900;color:#8B4B6B;letter-spacing:6px;margin:10px 0 14px;}'
+        +'table{width:100%;border-collapse:collapse;margin-bottom:12px;font-size:12.5px;}'
+        +'thead tr{background:#8B4B6B;color:#fff;}'
+        +'th{padding:7px 10px;text-align:left;border:1px solid #c8a0a0;}'
+        +'td{border:1px solid #d4a0b8;padding:6px 10px;}'
+        +'tfoot tr{background:#f9f0f4;font-weight:700;}'
+        +'.section-title{font-size:12.5px;font-weight:700;color:#8B4B6B;border-left:4px solid #c8a0a0;padding-left:8px;margin:12px 0 7px;}'
+        +'.policy{font-size:11px;color:#444;line-height:1.85;}'
+        +'.policy p{margin-bottom:3px;}'
+        +'.sigs{display:flex;gap:40px;margin-top:20px;}'
+        +'.sig-box{flex:1;border-top:1.5px solid #c8a0a0;padding-top:7px;text-align:center;font-size:11.5px;color:#8B4B6B;}'
+        +'.sig-space{height:46px;}'
+        +'.footer-note{text-align:center;font-size:9.5px;color:#aaa;margin-top:16px;border-top:1px solid #eee;padding-top:7px;}'
+        +'.print-btn{display:block;margin:14px auto 10px;padding:9px 36px;background:#8B4B6B;color:#fff;border:none;border-radius:8px;font-size:14px;cursor:pointer;}'
+        +'</style></head><body>'
+        +'<button class="print-btn no-print" onclick="window.print()">🖨️ 列印 / 儲存PDF</button>'
+        +'<div class="page">'
+        +'<div class="header">'
+        +'<div class="logo-area"><div class="logo-text">貓窩裏</div><div class="logo-line"></div><div class="logo-sub">寵物保母服務</div></div>'
+        +'<div class="info-area">'
+        +'<span class="info-label">下單日期</span><span class="info-val">'+orderDateStr+'</span>'
+        +'<span class="info-label">聯絡電話</span><span class="info-val">'+(bk.ownerPhone||'')+'</span>'
+        +'<span class="info-label">客戶姓名</span><span class="info-val">'+(bk.ownerName||'')+'</span>'
+        +'<span class="info-label">毛孩名字</span><span class="info-val">'+petNamesStr+'</span>'
+        +'<span class="info-label">指定保母</span><span class="info-val">'+sitterDisplay+'</span>'
+        +'<span class="info-label">服務項目</span><span class="info-val">'+svcDisplay+'</span>'
+        +'<span class="info-label">服務日期</span><span class="info-val">'+dateDisplay+'</span>'
+        +'</div>'
+        +'</div>'
+        +'<div class="doc-title">服 務 報 價 單</div>'
+        +'<table>'
+        +'<thead><tr><th>服務項目</th><th>次數</th><th>單價</th><th>小計</th></tr></thead>'
+        +'<tbody>'+rows+'</tbody>'
+        +'<tfoot><tr><td colspan="3" style="text-align:right;">合計金額</td><td><strong>$'+totalAmt+'</strong></td></tr></tfoot>'
+        +'</table>'
+        +'<div class="section-title">📋 服務說明與注意事項</div>'
+        +'<div class="policy">'
+        +'<p>若因行程變動需『取消或改期』</p>'
+        +'<p>▲服務5日前告知，可協助改期一次。▲1日內取消，酌收300空檔費。</p>'
+        +'<p>家訪後確定由貓窩服務~請於兩日內轉帳【全額】費用，作為預定褓姆檔期。</p>'
+        +'<p>🔺因檔期已為您保留，褓姆無法安排其他案件，固需提前收取費用</p>'
+        +'<p>&nbsp;</p>'
+        +'<p>若服務期間發生不可預期之天災或因寵物『健康&amp;行為狀況』需提前結束</p>'
+        +'<p>🔺可依實際照護天數退款。</p>'
+        +'<p>🔺其他無故突然取消，僅接受延期使用述不退款。</p>'
+        +'<p>&nbsp;</p>'
+        +'<p>如遇因政府『停班停課&amp;颱風影響航班』之不可預期之因素</p>'
+        +'<p>1. 導致雇主行程變動，可接受全額退款（需提供行程延誤截圖之證明）</p>'
+        +'<p>2. 若當日仍需保母到府，則會依通勤補貼協商</p>'
+        +'<p>🔺因路途安危，將額外請款單趟$200之款項作為計程車車資補貼</p>'
+        +'<p>&nbsp;</p>'
+        +'<p>如發生緊急醫療狀況，將第一時間聯繫飼主並依授權協議處理</p>'
+        +'<p>🔺相關醫療與交通費用由飼主負擔。</p>'
+        +'<p>🔺飼主需當日【自行匯款】給動物醫院（保母不代墊費用）</p>'
+        +'<p>🔺交通費與臨時帶看費用需當日結清</p>'
+        +'<p>&nbsp;</p>'
+        +'<p>飼主可自行留底保存。🔺若日後有爭議，此收據可做有效行使合約。</p>'
+        +'</div>'
+        +'<div class="sigs">'
+        +'<div class="sig-box"><div class="sig-space"></div>飼主簽名／日期</div>'
+        +'<div class="sig-box"><div class="sig-space"></div>保母（'+sitterDisplay+'）簽名／日期</div>'
+        +'</div>'
+        +'<div class="footer-note">貓窩裏寵物保母 · 此報價單由系統自動產生，如有疑問請聯絡我們</div>'
+        +'</div></body></html>';
+      var w=window.open('','_blank','width=870,height=1120');
+      if(!w){alert('請允許彈出視窗以顯示報價單');return;}
+      w.document.write(html);w.document.close();
+    }
+
+);
       if(!bk){alert('找不到訂單');return;}
       // ── 費用計算（使用正式 calcBv2）──
       var cal=calcBv2(bk);

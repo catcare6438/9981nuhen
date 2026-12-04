@@ -678,6 +678,11 @@ function dbRowToOrder(r){
   </div>
   <div class="wrap">
     <div class="stats" id="sStats"></div>
+    <!-- 今日工作摘要 -->
+    <div id="todaySummaryBlock" style="display:none;background:linear-gradient(135deg,#FFF0FA 0%,#F3E5F5 100%);border:2px solid #CE93D8;border-radius:16px;padding:14px 16px;margin-bottom:14px;">
+      <div style="font-weight:900;font-size:.95rem;color:#6A1B9A;margin-bottom:8px;">📅 今日工作摘要</div>
+      <div id="todaySummaryContent"></div>
+    </div>
     <div id="tab-cases"><div id="caseList"></div></div>
     <div id="tab-salary" style="display:none;"><div id="salView"></div></div>
     <div id="tab-history" style="display:none;"><div id="histList"></div></div>
@@ -1311,6 +1316,73 @@ function showLoginErr(msg){
   var el=document.getElementById('loginErr');
   if(el){el.style.display='block';el.textContent=msg;}
 }
+// ══════════════════════════════════════════════
+// 今日工作摘要
+// ══════════════════════════════════════════════
+function renderTodaySummary(sitterName, bookings){
+  var block=document.getElementById('todaySummaryBlock');
+  var content=document.getElementById('todaySummaryContent');
+  if(!block||!content) return;
+  var today=new Date();
+  var todayStr=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+  var SLOT_TIME={morning:'09:00–12:00',noon:'12:00–17:00',evening:'17:00–21:00'};
+  var SLOT_SORT={morning:1,noon:2,evening:3};
+
+  // Filter bookings that have today as a service date and are assigned to this sitter
+  var todayJobs=[];
+  (bookings||[]).forEach(function(b){
+    if(b.status==='已取消'||b.status==='已完成') return;
+    var sd=b.startDate||'',ed=b.endDate||sd;
+    if(todayStr<sd||todayStr>ed) return;
+    // Check assignments
+    try{
+      var assigns=JSON.parse(b.assignedTo||'[]');
+      if(Array.isArray(assigns)&&assigns.length&&assigns[0]&&assigns[0].sitter!==undefined){
+        assigns.filter(function(a){return a.sitter===sitterName&&(!a.date||a.date===todayStr);})
+          .forEach(function(a){todayJobs.push({bk:b,slot:a.slot||'morning',addr:b.ownerAddr||''});});
+      } else if(b.assignedTo===sitterName){
+        todayJobs.push({bk:b,slot:'morning',addr:b.ownerAddr||''});
+      }
+    }catch(e){
+      if(b.assignedTo===sitterName) todayJobs.push({bk:b,slot:'morning',addr:b.ownerAddr||''});
+    }
+  });
+
+  if(!todayJobs.length){
+    block.style.display='none';
+    return;
+  }
+  block.style.display='block';
+
+  // Sort by slot time
+  todayJobs.sort(function(a,b){return (SLOT_SORT[a.slot]||9)-(SLOT_SORT[b.slot]||9);});
+
+  var html='';
+  var totalPets=0;
+  todayJobs.forEach(function(job,i){
+    var bk=job.bk;
+    var slotLabel=SLOT_TIME[job.slot]||job.slot||'';
+    var petArr=(bk.petData||[]);
+    var petNames=petArr.map(function(p){return p.name||'';}).filter(Boolean).join('、')||(bk.petName||'毛孩');
+    var petCount=Math.max(petArr.length,1);
+    totalPets+=petCount;
+    var mapsUrl=bk.ownerAddr?'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(bk.ownerAddr)+'&travelmode=driving':'';
+    html+='<div style="background:#fff;border-radius:11px;padding:11px 13px;margin-bottom:9px;border-left:4px solid #CE93D8;position:relative;">'
+      +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">'
+      +'<span style="background:#8B4B6B;color:#fff;border-radius:6px;padding:2px 9px;font-size:.74rem;font-weight:900;">'+slotLabel+'</span>'
+      +'<span style="font-weight:800;font-size:.88rem;">'+bk.ownerName+'</span>'
+      +'<span style="font-size:.76rem;color:#888;">📞 '+bk.ownerPhone+'</span>'
+      +'</div>'
+      +'<div style="font-size:.8rem;color:#555;margin-bottom:3px;">🐾 '+petNames+' 共'+petCount+'隻'+(bk.petNotes?' ｜ 備注：'+bk.petNotes.slice(0,30)+(bk.petNotes.length>30?'…':''):'')+'</div>'
+      +(bk.ownerAddr?'<div style="font-size:.78rem;color:#777;margin-bottom:5px;">📍 '+bk.ownerAddr+'</div>':'')
+      +(mapsUrl?'<a href="'+mapsUrl+'" target="_blank" style="display:inline-block;padding:5px 14px;background:#1565C0;color:#fff;border-radius:8px;font-size:.75rem;font-weight:800;text-decoration:none;">🗺️ 一鍵導航</a>':'')
+      +'</div>';
+  });
+  // Summary count
+  html='<div style="font-size:.8rem;color:#6A1B9A;margin-bottom:9px;font-weight:700;">今天共 <strong>'+todayJobs.length+'</strong> 個時段，照顧 <strong>'+totalPets+'</strong> 隻毛孩</div>'+html;
+  content.innerHTML=html;
+}
+
 function openMapsNav(encodedAddr){
   if(!encodedAddr){alert('此訂單未填寫地址');return;}
   var addr=decodeURIComponent(encodedAddr);
@@ -1365,6 +1437,8 @@ async function renderMain(){
   });
   console.log('myCases:', myCases.length);
   _myCases=myCases;
+  // 今日工作摘要
+  renderTodaySummary(ME.name, myCases);
   // Preload all pet photos from Supabase for cross-device sync
   myCases.forEach(function(b){
     loadPetPhotosFromSupabase(b.id).then(function(){

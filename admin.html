@@ -4396,10 +4396,18 @@ async function showAutoAssignSuggest(bookIdOrEl, encodedAddrOrUndef){
     if(resultEl) resultEl.textContent='';
     var sitterHomes2=(_siteSettings&&_siteSettings.sitter_homes)||[];
     var fallHtml='<div id="autoAssignModal" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;">'
-      +'<div style="background:#fff;border-radius:16px;padding:24px;max-width:420px;width:100%;box-shadow:0 8px 40px rgba(0,0,0,.18);">'
-      +'<div style="font-weight:900;font-size:1rem;color:#8B4B6B;margin-bottom:4px;">🗺️ 保母住家一覽</div>'
-      +'<div style="font-size:.78rem;color:#E65100;margin-bottom:12px;">⚠️ 自動計算距離失敗（請確認為完整台灣地址），改為人工比對</div>'
-      +'<div style="font-size:.78rem;color:#555;margin-bottom:12px;">📍 客戶：'+customerAddr+'</div>';
+      +'<div style="background:#fff;border-radius:16px;padding:24px;max-width:440px;width:100%;box-shadow:0 8px 40px rgba(0,0,0,.18);">'
+      +'<div style="font-weight:900;font-size:1rem;color:#8B4B6B;margin-bottom:4px;">🗺️ 自動派案建議</div>'
+      +'<div style="font-size:.78rem;color:#E65100;margin-bottom:8px;">⚠️ 飼主地址無法自動定位，請修正後重新計算</div>'
+      +'<div style="font-size:.78rem;color:#555;margin-bottom:6px;">原始地址：'+customerAddr+'</div>'
+      +'<div style="display:flex;gap:6px;margin-bottom:12px;">'
+        +'<input id="fixAddrInput" type="text" value="'+customerAddr.replace(/"/g,'&quot;')+'" placeholder="請輸入完整地址，例：高雄市三民區十全一路123號" '
+          +'style="flex:1;padding:7px 10px;border:1.5px solid #90CAF9;border-radius:8px;font-size:.82rem;">'
+        +'<button onclick="(function(){var a=document.getElementById(\'fixAddrInput\').value.trim();if(!a)return;document.getElementById(\'autoAssignModal\').remove();showAutoAssignSuggest(\''+bookId+'\',encodeURIComponent(a));})()" '
+          +'style="padding:7px 12px;background:#1565C0;color:#fff;border:none;border-radius:8px;font-size:.82rem;cursor:pointer;white-space:nowrap;">重新計算</button>'
+      +'</div>'
+      +'<div style="font-size:.76rem;color:#888;margin-bottom:10px;">💡 格式：縣市＋區＋路名＋號，例：高雄市左營區博愛二路100號</div>'
+      +'<div style="font-size:.8rem;font-weight:700;color:#555;margin-bottom:8px;">— 或直接人工比對 —</div>';
     sitterHomes2.forEach(function(sh){
       var mapsUrl='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(sh.addr)+'&destination='+encodeURIComponent(customerAddr)+'&travelmode=driving';
       fallHtml+='<div style="padding:8px 12px;border-radius:9px;margin-bottom:7px;background:#f9f9f9;border:1.5px solid #eee;display:flex;justify-content:space-between;align-items:center;">'

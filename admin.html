@@ -4410,16 +4410,17 @@ async function showAutoAssignSuggest(bookIdOrEl, encodedAddrOrUndef){
     document.body.insertAdjacentHTML('beforeend',fallHtml);
     return;
   }
-  // 各保母地址geocode
+  // 各保母地址geocode（全部保母，含無地址者排最後）
   var results=[];
-  for(var i=0;i<sitterHomes.length;i++){
-    var sh=sitterHomes[i];
-    if(!sh.addr||!sh.name) continue;
-    // 只算在 SITTERS_LIST 中的保母
-    if(SITTERS_LIST.indexOf(sh.name)<0) continue;
+  // 合併 sitter_homes 與 SITTERS_LIST，確保所有保母都出現
+  var allSitterNames=SITTERS_LIST.length?SITTERS_LIST:(sitterHomes.map(function(x){return x.name;}));
+  for(var i=0;i<allSitterNames.length;i++){
+    var sName=allSitterNames[i];
+    var sh=sitterHomes.find(function(x){return x.name===sName;})||{name:sName,addr:''};
+    if(!sh.addr){results.push({name:sName,addr:'',dist:99999,coord:null,noAddr:true});continue;}
     var coord=await geocode(sh.addr);
-    var dist=coord?haversine(custCoord.lat,custCoord.lng,coord.lat,coord.lng):9999;
-    results.push({name:sh.name,addr:sh.addr,dist:dist,coord:coord});
+    var dist=coord?haversine(custCoord.lat,custCoord.lng,coord.lat,coord.lng):9998;
+    results.push({name:sName,addr:sh.addr,dist:dist,coord:coord,noAddr:false});
     await new Promise(function(r){setTimeout(r,300);}); // Nominatim rate limit
   }
   results.sort(function(a,b){return a.dist-b.dist;});
@@ -4430,8 +4431,16 @@ async function showAutoAssignSuggest(bookIdOrEl, encodedAddrOrUndef){
     +'<div style="font-size:.78rem;color:#888;margin-bottom:14px;">依保母住家與客戶距離排序</div>'
     +'<div style="font-size:.78rem;color:#555;margin-bottom:12px;">📍 客戶地址：'+customerAddr+'</div>';
   results.forEach(function(r,i){
+    var isBest=i===0&&r.coord&&!r.noAddr;
+    if(r.noAddr){
+      modalHtml+='<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;margin-bottom:6px;background:#FAFAFA;border:1.5px solid #eee;opacity:.7;">'
+        +'<span style="font-size:.9rem;color:#bbb;min-width:20px;text-align:center;">—</span>'
+        +'<div style="flex:1;"><div style="font-weight:800;font-size:.88rem;">'+r.name+'</div>'
+        +'<div style="font-size:.74rem;color:#E65100;">⚠️ 尚未設定住家地址，請至「網站設定→保母管理」填入</div></div>'
+        +'</div>';
+      return;
+    }
     var distTxt=r.coord?r.dist.toFixed(1)+'km':'無法計算';
-    var isBest=i===0&&r.coord;
     var mapsUrl='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(r.addr)+'&destination='+encodeURIComponent(customerAddr)+'&travelmode=driving';
     modalHtml+='<div style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;margin-bottom:7px;background:'+(isBest?'#E8F5E9':'#f9f9f9')+';border:1.5px solid '+(isBest?'#81C784':'#eee')+'">'
       +(isBest?'<span style="font-size:1.2rem;">🥇</span>':'<span style="font-size:.9rem;color:#bbb;min-width:20px;text-align:center;">'+(i+1)+'</span>')
@@ -4445,7 +4454,7 @@ async function showAutoAssignSuggest(bookIdOrEl, encodedAddrOrUndef){
       +'</div>'
       +'</div>';
   });
-  if(!results.length) modalHtml+='<div style="color:#888;font-size:.82rem;">尚未設定保母住家地址</div>';
+  if(!results.length) modalHtml+='<div style="color:#888;font-size:.82rem;">尚無保母資料，請至「網站設定→保母管理」新增</div>';
   modalHtml+='<button onclick="document.getElementById(\'autoAssignModal\').remove()" style="margin-top:14px;width:100%;padding:10px;background:#8B4B6B;color:#fff;border:none;border-radius:10px;font-weight:800;cursor:pointer;">關閉</button>'
     +'</div></div>';
   document.body.insertAdjacentHTML('beforeend',modalHtml);
@@ -5004,7 +5013,7 @@ async function saveSitters(){
     var pw=pEl?pEl.value.trim():'';
     var homeAddr=hEl?hEl.value.trim():'';
     if(name) sitters.push({name:name,password:pw||name});
-    if(name&&homeAddr) sitterHomes.push({name:name,addr:homeAddr});
+    if(name) sitterHomes.push({name:name,addr:homeAddr});  // 無地址也存入
   });
 
   var msg=document.getElementById('sitter-msg');
@@ -5012,7 +5021,7 @@ async function saveSitters(){
     // 1. 更新 site_settings.sitters（供前台顯示）
     await saveSiteSetting('sitters', sitters.map(function(s){return s.name;}));
     // 1b. 儲存保母住家地址（派案用）
-    if(sitterHomes.length){await saveSiteSetting('sitter_homes', sitterHomes);}
+    await saveSiteSetting('sitter_homes', sitterHomes);
     if(_siteSettings) _siteSettings.sitter_homes=sitterHomes;
 
     // 2. 重建 sitter_passwords 表
@@ -5952,9 +5961,9 @@ function showQuotePDF(bookId){
     var sp=typeof SVC_PRICE!=='undefined'?(SVC_PRICE[k]||0):0;
     var hp=typeof HOL_PRICE!=='undefined'?(HOL_PRICE[k]||0):0;
     var cp=typeof CNY_PRICE!=='undefined'?(CNY_PRICE[k]||0):0;
-    if(cnySessions>0) rows+='<tr><td>'+sn+'（春節）</td><td>'+cnySessions+'次</td><td>$'+cp+'</td><td>$'+(cnySessions*cp)+'</td></tr>';
-    if(holSessions>0) rows+='<tr><td>'+sn+'（連假）</td><td>'+holSessions+'次</td><td>$'+hp+'</td><td>$'+(holSessions*hp)+'</td></tr>';
-    if(normSessions>0) rows+='<tr><td>'+sn+'（平日）</td><td>'+normSessions+'次</td><td>$'+sp+'</td><td>$'+(normSessions*sp)+'</td></tr>';
+    if(cnySessions>0) rows+='<tr><td>'+sn+'（春節）</td><td>$'+cp+'/次</td><td>'+cnySessions+'次</td><td>$'+(cnySessions*cp)+'</td></tr>';
+    if(holSessions>0) rows+='<tr><td>'+sn+'（連假）</td><td>$'+hp+'/次</td><td>'+holSessions+'次</td><td>$'+(holSessions*hp)+'</td></tr>';
+    if(normSessions>0) rows+='<tr><td>'+sn+'（平日）</td><td>$'+sp+'/次</td><td>'+normSessions+'次</td><td>$'+(normSessions*sp)+'</td></tr>';
   });
   // 多隻毛孩加收（顯示單價×次數）
   if(cal.extraSub>0){
@@ -5962,7 +5971,7 @@ function showQuotePDF(bookId){
     var _pf=typeof getPetExtraFee==='function'?getPetExtraFee():{free:2,unit:100};
     var unitExtra=typeof calcPetExtra==='function'?calcPetExtra(totalPetCount,_pf):(_pf.unit||100);
     var totSess=cal.totalSessions||1;
-    rows+='<tr><td>多隻毛孩加收（共'+totalPetCount+'隻）</td><td>'+totSess+'次</td><td>$'+unitExtra+'</td><td>$'+cal.extraSub+'</td></tr>';
+    rows+='<tr><td>多隻毛孩加收（共'+totalPetCount+'隻）</td><td>$'+unitExtra+'/次</td><td>'+totSess+'次</td><td>$'+cal.extraSub+'</td></tr>';
   }
   // 加購服務（逐項展開）
   var addonItemsArr=bk.addonItems||[];
@@ -5977,18 +5986,18 @@ function showQuotePDF(bookId){
       var slotCount=(item.slots&&item.slots.length)?item.slots.length:3;
       var itemSessions=itemDays*slotCount;
       var itemTotal=unitP*itemSessions;
-      rows+='<tr><td>加購：'+item.name+(item.qty>1?' ×'+item.qty:'')+'</td><td>'+itemSessions+'次</td><td>$'+unitP+'</td><td>$'+itemTotal+'</td></tr>';
+      rows+='<tr><td>加購：'+item.name+(item.qty>1?' ×'+item.qty:'')+'</td><td>$'+unitP+'/次</td><td>'+itemSessions+'次</td><td>$'+itemTotal+'</td></tr>';
     });
   } else if(bk.addons&&bk.addons.length){
     bk.addons.forEach(function(a){
       var nm=a;
-      rows+='<tr><td>加購：'+nm+'</td><td>-</td><td>-</td><td>-</td></tr>';
+      var aPrice=AN[nm]||0;rows+='<tr><td>加購：'+nm+'</td><td>'+(aPrice?'$'+aPrice+'/次':'—')+'</td><td>—</td><td>'+(aPrice?'$'+aPrice:'—')+'</td></tr>';
     });
   }
-  if(cal.transportTotal>0) rows+='<tr><td>交通費</td><td>-</td><td>-</td><td>$'+cal.transportTotal+'</td></tr>';
-  if(cal.urgent>0) rows+='<tr><td>緊急加收</td><td>-</td><td>-</td><td>$'+cal.urgent+'</td></tr>';
-  if(cal.sitterExtraTotal>0) rows+='<tr><td>保母額外費用</td><td>-</td><td>-</td><td>$'+cal.sitterExtraTotal+'</td></tr>';
-  if(cal.manualAdj&&cal.manualAdj!==0) rows+='<tr><td>調整金額</td><td>-</td><td>-</td><td>$'+cal.manualAdj+'</td></tr>';
+  if(cal.transportTotal>0) rows+='<tr><td>交通費</td><td>—</td><td>—</td><td>$'+cal.transportTotal+'</td></tr>';
+  if(cal.urgent>0) rows+='<tr><td>緊急加收</td><td>—</td><td>—</td><td>$'+cal.urgent+'</td></tr>';
+  if(cal.sitterExtraTotal>0) rows+='<tr><td>保母額外費用</td><td>—</td><td>—</td><td>$'+cal.sitterExtraTotal+'</td></tr>';
+  if(cal.manualAdj&&cal.manualAdj!==0) rows+='<tr><td>調整金額</td><td>—</td><td>—</td><td>$'+cal.manualAdj+'</td></tr>';
   var totalAmt=cal.total||0;
   var html='<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8">'
     +'<title>貓窩裏 報價單</title>'
@@ -6037,7 +6046,7 @@ function showQuotePDF(bookId){
     +'</div>'
     +'<div class="doc-title">服 務 報 價 單</div>'
     +'<table>'
-    +'<thead><tr><th>服務項目</th><th>次數</th><th>單價</th><th>小計</th></tr></thead>'
+    +'<thead><tr><th>項目</th><th>單價</th><th>次數</th><th>小計</th></tr></thead>'
     +'<tbody>'+rows+'</tbody>'
     +'<tfoot><tr><td colspan="3" style="text-align:right;">合計金額</td><td><strong>$'+totalAmt+'</strong></td></tr></tfoot>'
     +'</table>'
@@ -11296,7 +11305,7 @@ async function saveSitters(){
     var pw=pEl?pEl.value.trim():'';
     var homeAddr=hEl?hEl.value.trim():'';
     if(name) sitters.push({name:name,password:pw||name});
-    if(name&&homeAddr) sitterHomes.push({name:name,addr:homeAddr});
+    if(name) sitterHomes.push({name:name,addr:homeAddr});  // 無地址也存入
   });
 
   var msg=document.getElementById('sitter-msg');
@@ -11304,7 +11313,7 @@ async function saveSitters(){
     // 1. 更新 site_settings.sitters（供前台顯示）
     await saveSiteSetting('sitters', sitters.map(function(s){return s.name;}));
     // 1b. 儲存保母住家地址（派案用）
-    if(sitterHomes.length){await saveSiteSetting('sitter_homes', sitterHomes);}
+    await saveSiteSetting('sitter_homes', sitterHomes);
     if(_siteSettings) _siteSettings.sitter_homes=sitterHomes;
 
     // 2. 重建 sitter_passwords 表
@@ -12244,9 +12253,9 @@ function showQuotePDF(bookId){
     var sp=typeof SVC_PRICE!=='undefined'?(SVC_PRICE[k]||0):0;
     var hp=typeof HOL_PRICE!=='undefined'?(HOL_PRICE[k]||0):0;
     var cp=typeof CNY_PRICE!=='undefined'?(CNY_PRICE[k]||0):0;
-    if(cnySessions>0) rows+='<tr><td>'+sn+'（春節）</td><td>'+cnySessions+'次</td><td>$'+cp+'</td><td>$'+(cnySessions*cp)+'</td></tr>';
-    if(holSessions>0) rows+='<tr><td>'+sn+'（連假）</td><td>'+holSessions+'次</td><td>$'+hp+'</td><td>$'+(holSessions*hp)+'</td></tr>';
-    if(normSessions>0) rows+='<tr><td>'+sn+'（平日）</td><td>'+normSessions+'次</td><td>$'+sp+'</td><td>$'+(normSessions*sp)+'</td></tr>';
+    if(cnySessions>0) rows+='<tr><td>'+sn+'（春節）</td><td>$'+cp+'/次</td><td>'+cnySessions+'次</td><td>$'+(cnySessions*cp)+'</td></tr>';
+    if(holSessions>0) rows+='<tr><td>'+sn+'（連假）</td><td>$'+hp+'/次</td><td>'+holSessions+'次</td><td>$'+(holSessions*hp)+'</td></tr>';
+    if(normSessions>0) rows+='<tr><td>'+sn+'（平日）</td><td>$'+sp+'/次</td><td>'+normSessions+'次</td><td>$'+(normSessions*sp)+'</td></tr>';
   });
   // 多隻毛孩加收（顯示單價×次數）
   if(cal.extraSub>0){
@@ -12254,7 +12263,7 @@ function showQuotePDF(bookId){
     var _pf=typeof getPetExtraFee==='function'?getPetExtraFee():{free:2,unit:100};
     var unitExtra=typeof calcPetExtra==='function'?calcPetExtra(totalPetCount,_pf):(_pf.unit||100);
     var totSess=cal.totalSessions||1;
-    rows+='<tr><td>多隻毛孩加收（共'+totalPetCount+'隻）</td><td>'+totSess+'次</td><td>$'+unitExtra+'</td><td>$'+cal.extraSub+'</td></tr>';
+    rows+='<tr><td>多隻毛孩加收（共'+totalPetCount+'隻）</td><td>$'+unitExtra+'/次</td><td>'+totSess+'次</td><td>$'+cal.extraSub+'</td></tr>';
   }
   // 加購服務（逐項展開）
   var addonItemsArr=bk.addonItems||[];
@@ -12269,18 +12278,18 @@ function showQuotePDF(bookId){
       var slotCount=(item.slots&&item.slots.length)?item.slots.length:3;
       var itemSessions=itemDays*slotCount;
       var itemTotal=unitP*itemSessions;
-      rows+='<tr><td>加購：'+item.name+(item.qty>1?' ×'+item.qty:'')+'</td><td>'+itemSessions+'次</td><td>$'+unitP+'</td><td>$'+itemTotal+'</td></tr>';
+      rows+='<tr><td>加購：'+item.name+(item.qty>1?' ×'+item.qty:'')+'</td><td>$'+unitP+'/次</td><td>'+itemSessions+'次</td><td>$'+itemTotal+'</td></tr>';
     });
   } else if(bk.addons&&bk.addons.length){
     bk.addons.forEach(function(a){
       var nm=a;
-      rows+='<tr><td>加購：'+nm+'</td><td>-</td><td>-</td><td>-</td></tr>';
+      var aPrice=AN[nm]||0;rows+='<tr><td>加購：'+nm+'</td><td>'+(aPrice?'$'+aPrice+'/次':'—')+'</td><td>—</td><td>'+(aPrice?'$'+aPrice:'—')+'</td></tr>';
     });
   }
-  if(cal.transportTotal>0) rows+='<tr><td>交通費</td><td>-</td><td>-</td><td>$'+cal.transportTotal+'</td></tr>';
-  if(cal.urgent>0) rows+='<tr><td>緊急加收</td><td>-</td><td>-</td><td>$'+cal.urgent+'</td></tr>';
-  if(cal.sitterExtraTotal>0) rows+='<tr><td>保母額外費用</td><td>-</td><td>-</td><td>$'+cal.sitterExtraTotal+'</td></tr>';
-  if(cal.manualAdj&&cal.manualAdj!==0) rows+='<tr><td>調整金額</td><td>-</td><td>-</td><td>$'+cal.manualAdj+'</td></tr>';
+  if(cal.transportTotal>0) rows+='<tr><td>交通費</td><td>—</td><td>—</td><td>$'+cal.transportTotal+'</td></tr>';
+  if(cal.urgent>0) rows+='<tr><td>緊急加收</td><td>—</td><td>—</td><td>$'+cal.urgent+'</td></tr>';
+  if(cal.sitterExtraTotal>0) rows+='<tr><td>保母額外費用</td><td>—</td><td>—</td><td>$'+cal.sitterExtraTotal+'</td></tr>';
+  if(cal.manualAdj&&cal.manualAdj!==0) rows+='<tr><td>調整金額</td><td>—</td><td>—</td><td>$'+cal.manualAdj+'</td></tr>';
   var totalAmt=cal.total||0;
   var html='<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8">'
     +'<title>貓窩裏 報價單</title>'
@@ -12329,7 +12338,7 @@ function showQuotePDF(bookId){
     +'</div>'
     +'<div class="doc-title">服 務 報 價 單</div>'
     +'<table>'
-    +'<thead><tr><th>服務項目</th><th>次數</th><th>單價</th><th>小計</th></tr></thead>'
+    +'<thead><tr><th>項目</th><th>單價</th><th>次數</th><th>小計</th></tr></thead>'
     +'<tbody>'+rows+'</tbody>'
     +'<tfoot><tr><td colspan="3" style="text-align:right;">合計金額</td><td><strong>$'+totalAmt+'</strong></td></tr></tfoot>'
     +'</table>'

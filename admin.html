@@ -4221,17 +4221,18 @@ function renderKanban(){
 
   var cols=[
     {keys:['待確認'],label:'⏳ 待確認',color:'#FFF3CD',border:'#F0C040',head:'#8B6914'},
-    {keys:['已確認','待家訪'],label:'🏠 待家訪',color:'#E3F2FD',border:'#64B5F6',head:'#1565C0'},
+    {keys:['已確認','待家訪','家訪確認中'],label:'🏠 待家訪',color:'#E3F2FD',border:'#64B5F6',head:'#1565C0'},
+    {keys:['待付款'],label:'💰 待付款',color:'#FFF8E1',border:'#FFB300',head:'#E65100'},
+    {keys:['已付款'],label:'🎯 接案匹配',color:'#F3E5F5',border:'#AB47BC',head:'#6A1B9A'},
     {keys:['接案中'],label:'🐾 服務中',color:'#E8F5E9',border:'#81C784',head:'#2E7D32'},
-    {keys:['待付款','已付款'],label:'💰 待付款',color:'#FFF8E1',border:'#FFB300',head:'#E65100'},
   ];
 
   board.innerHTML='';
   cols.forEach(function(col){
     var cards=allOrders.filter(function(bk){return col.keys.indexOf(bk.status)>=0;});
     var colEl=document.createElement('div');
-    colEl.style.cssText='flex:0 0 240px;min-height:300px;background:'+col.color+';border:2px solid '+col.border+';border-radius:12px;padding:0 0 12px;';
-    colEl.dataset.status=col.key;
+    colEl.style.cssText='flex:0 0 250px;min-height:300px;background:'+col.color+';border:2px solid '+col.border+';border-radius:12px;padding:0 0 12px;';
+    colEl.dataset.status=col.keys[0];
     colEl.addEventListener('dragover',function(e){e.preventDefault();colEl.style.boxShadow='0 0 0 3px '+col.border;});
     colEl.addEventListener('dragleave',function(){colEl.style.boxShadow='';});
     colEl.addEventListener('drop',function(e){
@@ -4252,23 +4253,42 @@ function renderKanban(){
       var card=document.createElement('div');
       card.draggable=true;
       card.dataset.id=bk.id;
-      card.style.cssText='margin:10px 10px 0;background:#fff;border-radius:9px;padding:10px 11px;box-shadow:0 2px 6px rgba(0,0,0,.08);cursor:grab;border-left:4px solid '+col.border+';font-size:12.5px;';
+      card.style.cssText='margin:10px 10px 0;background:#fff;border-radius:9px;padding:10px 11px;box-shadow:0 2px 6px rgba(0,0,0,.08);cursor:pointer;border-left:4px solid '+col.border+';font-size:12.5px;';
+      // 日期
       var dates=(bk.bookingDates||[]);
       var dateStr='';
       if(dates.length){
         var sorted=dates.slice().sort(function(a,b){return (a.date||'').localeCompare(b.date||'');});
         dateStr=sorted[0].date+(sorted.length>1?' ～ '+sorted[sorted.length-1].date:'');
+      } else if(bk.startDate||bk.start_date){
+        var sd=bk.startDate||bk.start_date||'';
+        var ed=bk.endDate||bk.end_date||'';
+        dateStr=sd+(ed&&ed!==sd?' ～ '+ed:'');
       }
+      // 毛孩數
+      var catN=Number(bk.catCount||0);
+      var dogN=Number(bk.dogCount||0);
+      var petStr='';
+      if(catN) petStr+='🐱×'+catN+' ';
+      if(dogN) petStr+='🐶×'+dogN+' ';
+      if(!petStr&&bk.petData&&bk.petData.length) petStr='🐾×'+bk.petData.length;
+      petStr=petStr.trim()||'🐾';
       var svcLabel={'companion':'尊寵陪伴','walk':'汪孩散步','both':'尊寵陪伴＋散步'}[bk.serviceType]||bk.serviceType||'';
-      card.innerHTML='<div style="font-weight:700;color:#333;margin-bottom:4px;">'+escH(bk.ownerName||'')+'</div>'
-        +'<div style="color:#777;margin-bottom:3px;">📅 '+escH(dateStr)+'</div>'
-        +'<div style="color:#777;margin-bottom:3px;">🐾 '+escH(svcLabel)+'</div>'
-        +(bk.sitterName?'<div style="color:#8B4B6B;margin-bottom:3px;">👩 '+escH(bk.sitterName)+'</div>':'')
-        +'<div style="display:flex;gap:5px;margin-top:7px;flex-wrap:wrap;">'
-        +'<button onclick="showBookingDetail(\''+bk.id+'\')" style="font-size:11px;padding:3px 7px;border:1px solid #ddd;border-radius:5px;background:#f8f8f8;cursor:pointer;">📋 詳情</button>'
-        +'<button onclick="showQuotePDF(\''+bk.id+'\')" style="font-size:11px;padding:3px 7px;border:1px solid #E8A0B4;border-radius:5px;background:#FFF0FA;color:#9D174D;cursor:pointer;">🧾 報價</button>'
+      card.innerHTML=
+        '<div style="font-weight:700;color:#333;font-size:13.5px;margin-bottom:5px;display:flex;justify-content:space-between;align-items:center;">'
+          +'<span>'+escH(bk.ownerName||'（無姓名）')+'</span>'
+          +'<span style="font-size:11px;color:'+col.head+';background:'+col.color+';padding:1px 6px;border-radius:10px;border:1px solid '+col.border+';">'+escH(bk.status)+'</span>'
+        +'</div>'
+        +(dateStr?'<div style="color:#555;margin-bottom:3px;font-size:12px;">📅 '+escH(dateStr)+'</div>':'')
+        +'<div style="color:#555;margin-bottom:3px;font-size:12px;">'+petStr+'　'+escH(svcLabel)+'</div>'
+        +(bk.sitterName?'<div style="color:#8B4B6B;margin-bottom:3px;font-size:12px;">👩 '+escH(bk.sitterName)+'</div>':'')
+        +'<div style="display:flex;gap:5px;margin-top:8px;flex-wrap:wrap;">'
+          +'<button onclick="event.stopPropagation();showBookingDetail(\''+bk.id+'\')" style="font-size:11px;padding:3px 8px;border:1px solid '+col.border+';border-radius:5px;background:'+col.color+';color:'+col.head+';cursor:pointer;font-weight:600;">📋 詳情</button>'
+          +'<button onclick="event.stopPropagation();showQuotePDF(\''+bk.id+'\')" style="font-size:11px;padding:3px 8px;border:1px solid #E8A0B4;border-radius:5px;background:#FFF0FA;color:#9D174D;cursor:pointer;">🧾 報價</button>'
         +'</div>';
 
+      // 點卡片任意處也跳詳情
+      card.addEventListener('click',function(){showBookingDetail(bk.id);});
       card.addEventListener('dragstart',function(e){
         _kanbanDragId=String(bk.id);
         card.style.opacity='0.5';

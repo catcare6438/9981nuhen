@@ -897,7 +897,6 @@ function downloadPetFile(bk){
   txt+='╚══════════════════════════════════════╝\n\n';
   txt+=`【飼主資訊】\n`;
   txt+=`姓名：${bk.ownerName}\n`;
-  txt+=`電話：${bk.ownerPhone}\n`;
   txt+=`地址：${bk.ownerAddr||'—'}\n`;
   txt+=`LINE：${bk.ownerLine||'—'}\n\n`;
   txt+=`【服務資訊】\n`;
@@ -1371,7 +1370,7 @@ function renderTodaySummary(sitterName, bookings){
       +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">'
       +'<span style="background:#8B4B6B;color:#fff;border-radius:6px;padding:2px 9px;font-size:.74rem;font-weight:900;">'+slotLabel+'</span>'
       +'<span style="font-weight:800;font-size:.88rem;">'+bk.ownerName+'</span>'
-      +'<span style="font-size:.76rem;color:#888;">📞 '+bk.ownerPhone+'</span>'
+      +''
       +'</div>'
       +'<div style="font-size:.8rem;color:#555;margin-bottom:3px;">🐾 '+petNames+' 共'+petCount+'隻'+(bk.petNotes?' ｜ 備注：'+bk.petNotes.slice(0,30)+(bk.petNotes.length>30?'…':''):'')+'</div>'
       +(bk.ownerAddr?'<div style="font-size:.78rem;color:#777;margin-bottom:5px;">📍 '+bk.ownerAddr+'</div>':'')

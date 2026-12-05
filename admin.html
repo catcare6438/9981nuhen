@@ -4352,16 +4352,24 @@ async function showAutoAssignSuggest(bookIdOrEl, encodedAddrOrUndef){
   }
   // 使用 Nominatim 地理編碼（OpenStreetMap 免費 API）
   async function geocode(addr){
-    // 預處理：若地址未包含城市，補上高雄市
     var a=addr.trim();
+    // ── 前處理：移除 Nominatim 不懂的部分 ──
+    // 去樓層：14樓、B1、3F
+    a=a.replace(/\d+[Ff樓層]/g,'').replace(/[Bb]\d+/g,'');
+    // 去里名：XX里（保留縣市區路號）
+    a=a.replace(/[一-龥]{1,4}里/g,'');
+    // 去弄巷（保留路號）
+    // a=a.replace(/\d+弄\d*|\d+巷\d*/g,''); // 先保留，可能有助定位
+    a=a.replace(/\s+/g,' ').trim();
     var hasTWCity=/^(台北|臺北|新北|桃園|台中|臺中|台南|臺南|高雄|基隆|新竹|苗栗|彰化|南投|雲林|嘉義|屏東|宜蘭|花蓮|台東|臺東|澎湖|金門|連江)/.test(a);
-    var fullAddr = hasTWCity ? a : '高雄市'+a;
-    // 多種查詢格式嘗試
+    var fullAddr=hasTWCity?a:'高雄市'+a;
+    // 再精簡一個版本：只到路號，去掉弄巷後的號
+    var shortAddr=fullAddr.replace(/\d+[弄巷]\d*/g,'').replace(/\s+/g,' ').trim();
     var queries=[
-      fullAddr+', 台灣',
+      fullAddr+', Taiwan',
+      shortAddr+', Taiwan',
       fullAddr,
-      a+', 台灣',
-      a+', Kaohsiung, Taiwan',
+      shortAddr,
     ];
     for(var qi=0;qi<queries.length;qi++){
       try{
@@ -4370,17 +4378,15 @@ async function showAutoAssignSuggest(bookIdOrEl, encodedAddrOrUndef){
         if(!r.ok) continue;
         var j=await r.json();
         if(j&&j.length){
-          // 優先選 Kaohsiung 結果
-          var kh=j.find(function(x){
-            var d=x.display_name||'';
-            return d.indexOf('高雄')>=0||d.indexOf('Kaohsiung')>=0;
-          });
+          var kh=j.find(function(x){var d=x.display_name||'';return d.indexOf('高雄')>=0||d.indexOf('Kaohsiung')>=0;});
           var pick=kh||j[0];
+          console.log('[geocode] ok q['+qi+']='+queries[qi]+' → '+pick.lat+','+pick.lon);
           return {lat:parseFloat(pick.lat),lng:parseFloat(pick.lon)};
         }
-      }catch(e){console.warn('geocode err['+qi+']:',e.message);}
-      await new Promise(function(rv){setTimeout(rv,700);});
+      }catch(e){console.warn('[geocode] err['+qi+']:',e.message);}
+      await new Promise(function(rv){setTimeout(rv,600);});
     }
+    console.warn('[geocode] all failed for:',addr);
     return null;
   }
   function haversine(lat1,lng1,lat2,lng2){

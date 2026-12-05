@@ -4352,41 +4352,17 @@ async function showAutoAssignSuggest(bookIdOrEl, encodedAddrOrUndef){
   }
   // 使用 Nominatim 地理編碼（OpenStreetMap 免費 API）
   async function geocode(addr){
-    var a=addr.trim();
-    // ── 前處理：移除 Nominatim 不懂的部分 ──
-    // 去樓層：14樓、B1、3F
-    a=a.replace(/\d+[Ff樓層]/g,'').replace(/[Bb]\d+/g,'');
-    // 去里名：XX里（保留縣市區路號）
-    a=a.replace(/[一-龥]{1,4}里/g,'');
-    // 去弄巷（保留路號）
-    // a=a.replace(/\d+弄\d*|\d+巷\d*/g,''); // 先保留，可能有助定位
-    a=a.replace(/\s+/g,' ').trim();
-    var hasTWCity=/^(台北|臺北|新北|桃園|台中|臺中|台南|臺南|高雄|基隆|新竹|苗栗|彰化|南投|雲林|嘉義|屏東|宜蘭|花蓮|台東|臺東|澎湖|金門|連江)/.test(a);
-    var fullAddr=hasTWCity?a:'高雄市'+a;
-    // 再精簡一個版本：只到路號，去掉弄巷後的號
-    var shortAddr=fullAddr.replace(/\d+[弄巷]\d*/g,'').replace(/\s+/g,' ').trim();
-    var queries=[
-      fullAddr+', Taiwan',
-      shortAddr+', Taiwan',
-      fullAddr,
-      shortAddr,
-    ];
-    for(var qi=0;qi<queries.length;qi++){
-      try{
-        var url='https://nominatim.openstreetmap.org/search?format=json&q='+encodeURIComponent(queries[qi])+'&countrycodes=tw&limit=3&addressdetails=1&accept-language=zh-TW';
-        var r=await fetch(url,{headers:{'Accept-Language':'zh-TW,zh;q=0.9,en;q=0.8','Accept':'application/json'}});
-        if(!r.ok) continue;
+    // 透過 Worker 代理地理編碼（支援 Google Maps API，無 CORS 問題）
+    try{
+      var r=await fetch(WORKER_URL+'/geocode?addr='+encodeURIComponent(addr));
+      if(r.ok){
         var j=await r.json();
-        if(j&&j.length){
-          var kh=j.find(function(x){var d=x.display_name||'';return d.indexOf('高雄')>=0||d.indexOf('Kaohsiung')>=0;});
-          var pick=kh||j[0];
-          console.log('[geocode] ok q['+qi+']='+queries[qi]+' → '+pick.lat+','+pick.lon);
-          return {lat:parseFloat(pick.lat),lng:parseFloat(pick.lon)};
+        if(j&&j.lat){
+          console.log('[geocode] ok ('+j.source+') → '+j.lat+','+j.lng);
+          return {lat:j.lat,lng:j.lng};
         }
-      }catch(e){console.warn('[geocode] err['+qi+']:',e.message);}
-      await new Promise(function(rv){setTimeout(rv,600);});
-    }
-    console.warn('[geocode] all failed for:',addr);
+      }
+    }catch(e){console.warn('[geocode] err:',e.message);}
     return null;
   }
   function haversine(lat1,lng1,lat2,lng2){
@@ -4402,25 +4378,21 @@ async function showAutoAssignSuggest(bookIdOrEl, encodedAddrOrUndef){
     if(resultEl) resultEl.textContent='';
     var sitterHomes2=(_siteSettings&&_siteSettings.sitter_homes)||[];
     var fallHtml='<div id="autoAssignModal" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;">'
-      +'<div style="background:#fff;border-radius:16px;padding:24px;max-width:440px;width:100%;box-shadow:0 8px 40px rgba(0,0,0,.18);">'
-      +'<div style="font-weight:900;font-size:1rem;color:#8B4B6B;margin-bottom:4px;">🗺️ 自動派案建議</div>'
-      +'<div style="font-size:.78rem;color:#E65100;margin-bottom:8px;">⚠️ 飼主地址無法自動定位，請修正後重新計算</div>'
-      +'<div style="font-size:.78rem;color:#555;margin-bottom:6px;">原始地址：'+customerAddr+'</div>'
-      +'<div style="display:flex;gap:6px;margin-bottom:12px;">'
-        +'<input id="fixAddrInput" type="text" value="'+customerAddr.replace(/"/g,'&quot;')+'" placeholder="請輸入完整地址，例：高雄市三民區十全一路123號" '
-          +'style="flex:1;padding:7px 10px;border:1.5px solid #90CAF9;border-radius:8px;font-size:.82rem;">'
-        +'<button onclick="(function(){var a=document.getElementById(\'fixAddrInput\').value.trim();if(!a)return;document.getElementById(\'autoAssignModal\').remove();showAutoAssignSuggest(\''+bookId+'\',encodeURIComponent(a));})()" '
-          +'style="padding:7px 12px;background:#1565C0;color:#fff;border:none;border-radius:8px;font-size:.82rem;cursor:pointer;white-space:nowrap;">重新計算</button>'
+      +'<div style="background:#fff;border-radius:16px;padding:0;max-width:380px;width:100%;box-shadow:0 8px 40px rgba(0,0,0,.18);overflow:hidden;">'
+      +'<div style="background:#8B4B6B;padding:14px 16px;display:flex;align-items:center;gap:10px;">'
+        +'<button onclick="document.getElementById(\'autoAssignModal\').remove()" style="background:none;border:none;color:#fff;font-size:1.1rem;cursor:pointer;padding:2px 6px;border-radius:6px;opacity:.85;">← 返回</button>'
+        +'<div style="font-weight:900;font-size:.95rem;color:#fff;flex:1;">🗺️ 人工比對距離</div>'
       +'</div>'
-      +'<div style="font-size:.76rem;color:#888;margin-bottom:10px;">💡 格式：縣市＋區＋路名＋號，例：高雄市左營區博愛二路100號</div>'
-      +'<div style="font-size:.8rem;font-weight:700;color:#555;margin-bottom:8px;">— 或直接人工比對 —</div>';
+      +'<div style="padding:14px 16px 6px;">'
+      +'<div style="font-size:.78rem;color:#555;margin-bottom:12px;">📍 客戶地址：<strong>'+customerAddr+'</strong></div>';
     sitterHomes2.forEach(function(sh){
-      var mapsUrl='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(sh.addr)+'&destination='+encodeURIComponent(customerAddr)+'&travelmode=driving';
-      fallHtml+='<div style="padding:8px 12px;border-radius:9px;margin-bottom:7px;background:#f9f9f9;border:1.5px solid #eee;display:flex;justify-content:space-between;align-items:center;">'
-        +'<div><div style="font-weight:800;font-size:.88rem;">'+sh.name+'</div><div style="font-size:.74rem;color:#888;">'+sh.addr+'</div></div>'
-        +'<a href="'+mapsUrl+'" target="_blank" style="font-size:.75rem;color:#1565C0;white-space:nowrap;text-decoration:none;">導航 ↗</a></div>';
+      var mapsUrl='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(sh.addr||sh.name)+'&destination='+encodeURIComponent(customerAddr)+'&travelmode=driving';
+      fallHtml+='<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;margin-bottom:7px;background:#FAF5FF;border:1.5px solid #E1BEE7;">'
+        +'<div style="font-weight:800;font-size:.9rem;color:#4A148C;">'+sh.name+'</div>'
+        +'<a href="'+mapsUrl+'" target="_blank" style="font-size:.78rem;color:#fff;background:#8B4B6B;padding:5px 10px;border-radius:7px;text-decoration:none;font-weight:700;white-space:nowrap;">導航查距 ↗</a>'
+      +'</div>';
     });
-    fallHtml+='<button onclick="document.getElementById(\'autoAssignModal\').remove()" style="margin-top:12px;width:100%;padding:10px;background:#8B4B6B;color:#fff;border:none;border-radius:10px;font-weight:800;cursor:pointer;">關閉</button></div></div>';
+    fallHtml+='</div></div></div>';
     document.body.insertAdjacentHTML('beforeend',fallHtml);
     return;
   }
@@ -4440,9 +4412,10 @@ async function showAutoAssignSuggest(bookIdOrEl, encodedAddrOrUndef){
   results.sort(function(a,b){return a.dist-b.dist;});
   // 顯示彈窗
   var modalHtml='<div id="autoAssignModal" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;">'
-    +'<div style="background:#fff;border-radius:16px;padding:24px;max-width:420px;width:100%;box-shadow:0 8px 40px rgba(0,0,0,.18);">'
+    +'<div style="background:#fff;border-radius:16px;padding:24px;max-width:420px;width:100%;box-shadow:0 8px 40px rgba(0,0,0,.18);position:relative;">'
+    +'<button onclick="document.getElementById(\'autoAssignModal\').remove()" style="position:absolute;top:12px;right:14px;background:none;border:none;font-size:1.3rem;color:#aaa;cursor:pointer;line-height:1;padding:4px 8px;" title="關閉">✕</button>'
     +'<div style="font-weight:900;font-size:1rem;color:#8B4B6B;margin-bottom:4px;">🗺️ 自動派案建議</div>'
-    +'<div style="font-size:.78rem;color:#888;margin-bottom:14px;">依保母住家與客戶距離排序</div>'
+    +'<div style="font-size:.78rem;color:#888;margin-bottom:10px;">依保母住家與客戶距離排序</div>'
     +'<div style="font-size:.78rem;color:#555;margin-bottom:12px;">📍 客戶地址：'+customerAddr+'</div>';
   results.forEach(function(r,i){
     var isBest=i===0&&r.coord&&!r.noAddr;

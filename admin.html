@@ -4283,12 +4283,12 @@ function renderKanban(){
         +'<div style="color:#555;margin-bottom:3px;font-size:12px;">'+petStr+'　'+escH(svcLabel)+'</div>'
         +(bk.sitterName?'<div style="color:#8B4B6B;margin-bottom:3px;font-size:12px;">👩 '+escH(bk.sitterName)+'</div>':'')
         +'<div style="display:flex;gap:5px;margin-top:8px;flex-wrap:wrap;">'
-          +'<button onclick="event.stopPropagation();showBookingDetail(\''+bk.id+'\')" style="font-size:11px;padding:3px 8px;border:1px solid '+col.border+';border-radius:5px;background:'+col.color+';color:'+col.head+';cursor:pointer;font-weight:600;">📋 詳情</button>'
+          +'<button onclick="event.stopPropagation();showDetail(\''+bk.id+'\')" style="font-size:11px;padding:3px 8px;border:1px solid '+col.border+';border-radius:5px;background:'+col.color+';color:'+col.head+';cursor:pointer;font-weight:600;">📋 詳情</button>'
           +'<button onclick="event.stopPropagation();showQuotePDF(\''+bk.id+'\')" style="font-size:11px;padding:3px 8px;border:1px solid #E8A0B4;border-radius:5px;background:#FFF0FA;color:#9D174D;cursor:pointer;">🧾 報價</button>'
         +'</div>';
 
       // 點卡片任意處也跳詳情
-      card.addEventListener('click',function(){showBookingDetail(bk.id);});
+      card.addEventListener('click',function(){showDetail(bk.id);});
       card.addEventListener('dragstart',function(e){
         _kanbanDragId=String(bk.id);
         card.style.opacity='0.5';

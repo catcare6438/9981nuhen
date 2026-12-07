@@ -3353,7 +3353,7 @@ async function renderSalary(){
     var showT=(function(){try{var arr=JSON.parse(bk.assignedTo||'[]');var mine=arr.find(function(a){return a.sitter===sitterName;});return mine?mine.showTransport!==false:true;}catch(e){return true;}})();
     var transportTotal=showT?transport*sessions:0;
     var total=svcTotal+petExtraTotal+addonTotal+extraTotal+transportTotal;
-    return{sessions,svcRate,svcTotal,petExtraTotal,addonTotal,extraTotal,transport,transportTotal,total};
+    return{sessions,svcTotal,petExtraTotal,addonTotal,extraTotal,transport,transportTotal,total};
   }
 
   (async()=>{
@@ -9960,7 +9960,7 @@ async function renderSalary(){
     var showT=(function(){try{var arr=JSON.parse(bk.assignedTo||'[]');var mine=arr.find(function(a){return a.sitter===sitterName;});return mine?mine.showTransport!==false:true;}catch(e){return true;}})();
     var transportTotal=showT?transport*sessions:0;
     var total=svcTotal+petExtraTotal+addonTotal+extraTotal+transportTotal;
-    return{sessions,svcRate,svcTotal,petExtraTotal,addonTotal,extraTotal,transport,transportTotal,total};
+    return{sessions,svcTotal,petExtraTotal,addonTotal,extraTotal,transport,transportTotal,total};
   }
 
   (async()=>{

@@ -1116,16 +1116,29 @@ function calcSitterSalary(b){
   var holRate=Number(pfSitter.holRate||pfSitter.svcRate||300);
   var cnyRate=Number(pfSitter.cnyRate||pfSitter.holRate||pfSitter.svcRate||350);
 
-  // ── 逐日核對假日：從 assignedTo 或 dateSlotData 取日期條目 ──
+  // ── 逐日核對假日：只取屬於此保母的日期條目 ──
   var cnySessions=0, holSessions=0, daySessions=0, svcTotal=0;
-  // 嘗試從 assignedTo 取日期條目（含 date 欄位的項目）
+  var myName2=ME?ME.name:'';
+  var assigns2=parseAssignments(b.assignedTo);
   var dateSlots=[];
-  try{
-    var _raw=b.assignedTo||b.dateSlotData||'';
-    var _arr=typeof _raw==='string'?JSON.parse(_raw||'[]'):(Array.isArray(_raw)?_raw:[]);
-    dateSlots=_arr.filter(function(a){return a&&a.date;});
-  }catch(e){}
-  // 若 assignedTo 無日期條目，嘗試 dateSlotData
+
+  if(assigns2.length){
+    if(assigns2[0]&&assigns2[0].slot!==undefined){
+      // Format2: [{date, slot, sitter}] — 只取屬於自己的條目，每筆=1次
+      var myEntries=assigns2.filter(function(a){return a.sitter===myName2;});
+      // 合併同日期的條目成 {date, slots:[...]} 格式
+      var byDate={};
+      myEntries.forEach(function(a){
+        if(!byDate[a.date]) byDate[a.date]=[];
+        byDate[a.date].push(a.slot);
+      });
+      dateSlots=Object.keys(byDate).map(function(d){return{date:d,slots:byDate[d]};});
+    } else if(assigns2[0]&&assigns2[0].slots!==undefined){
+      // Format1: [{date, slots:[], sitter}] — 有 sitter 欄位時篩選，無則全取
+      dateSlots=assigns2.filter(function(a){return a&&a.date&&(!a.sitter||a.sitter===myName2);});
+    }
+  }
+  // 若 assignedTo 無法解析，退回 dateSlotData（整單）
   if(!dateSlots.length&&b.dateSlotData&&Array.isArray(b.dateSlotData)){
     dateSlots=b.dateSlotData.filter(function(a){return a&&a.date;});
   }

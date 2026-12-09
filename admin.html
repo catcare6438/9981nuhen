@@ -6258,7 +6258,7 @@ async function exportOrderPDF(bookId,btn){
       }
 
       // ── 寵物回報：每頁5隻 ──
-      var PETS_PER_PAGE=5;
+      var PETS_PER_PAGE=4;
       var petRepPages=[];
       for(var pp=0;pp<petReps.length;pp+=PETS_PER_PAGE) petRepPages.push(petReps.slice(pp,pp+PETS_PER_PAGE));
       if(!petRepPages.length) petRepPages.push([]);
@@ -6284,10 +6284,18 @@ async function exportOrderPDF(bookId,btn){
           ctPage.fillStyle=pal.light;ctPage.fillRect(14,py,PW-28,15);
           T(ctPage,'🐾 '+pName,18,py+11,pal.text,9,true);py+=17;
           var fields=[['精神',pr.spirit],['眼睛',pr.eyes],['飲食',pr.food||pr.eating],['飲水',pr.water||pr.drinking],['排便',pr.poop],['排尿',pr.urine]].filter(function(f){return f[1];});
-          var col=0;
-          fields.forEach(function(f){var fx=14+col*145;T(ctPage,f[0],fx,py+10,JP.gray2,8,false);T(ctPage,f[1],fx+28,py+10,JP.ink,9,false);col++;if(col>=2){col=0;py+=15;}});
-          if(col>0)py+=15;
-          if(pr.emotions&&pr.emotions.length){T(ctPage,'情緒',14,py+10,JP.gray2,8,false);T(ctPage,pr.emotions.join('・'),40,py+10,JP.ink,9,false);py+=15;}
+          for(var fi=0;fi<fields.length;fi+=2){
+            var rowEnd=py+10;
+            [fields[fi],fields[fi+1]].forEach(function(f,ci){
+              if(!f) return;
+              var fx=14+ci*93;
+              T(ctPage,f[0],fx,py+10,JP.gray2,8,false);
+              var e=WT(ctPage,f[1],fx+26,py+10,63,11,JP.ink,9);
+              if(e>rowEnd) rowEnd=e;
+            });
+            py=rowEnd-10+4;
+          }
+          if(pr.emotions&&pr.emotions.length){T(ctPage,'情緒',14,py+10,JP.gray2,8,false);var e2=WT(ctPage,pr.emotions.join('・'),40,py+10,PW-56,11,JP.ink,9);py=e2-10+4;}
           if(pr.notes)py=WT(ctPage,pr.notes,14,py+10,PW-28,14,JP.gray1,9);
           LINE(ctPage,14,py+3,PW-14,py+3,JP.gray4,0.7);py+=9;
         });
@@ -12587,7 +12595,7 @@ async function exportOrderPDF(bookId,btn){
       }
 
       // ── 寵物回報：每頁5隻 ──
-      var PETS_PER_PAGE=5;
+      var PETS_PER_PAGE=4;
       var petRepPages=[];
       for(var pp=0;pp<petReps.length;pp+=PETS_PER_PAGE) petRepPages.push(petReps.slice(pp,pp+PETS_PER_PAGE));
       if(!petRepPages.length) petRepPages.push([]);
@@ -12613,10 +12621,18 @@ async function exportOrderPDF(bookId,btn){
           ctPage.fillStyle=pal.light;ctPage.fillRect(14,py,PW-28,15);
           T(ctPage,'🐾 '+pName,18,py+11,pal.text,9,true);py+=17;
           var fields=[['精神',pr.spirit],['眼睛',pr.eyes],['飲食',pr.food||pr.eating],['飲水',pr.water||pr.drinking],['排便',pr.poop],['排尿',pr.urine]].filter(function(f){return f[1];});
-          var col=0;
-          fields.forEach(function(f){var fx=14+col*145;T(ctPage,f[0],fx,py+10,JP.gray2,8,false);T(ctPage,f[1],fx+28,py+10,JP.ink,9,false);col++;if(col>=2){col=0;py+=15;}});
-          if(col>0)py+=15;
-          if(pr.emotions&&pr.emotions.length){T(ctPage,'情緒',14,py+10,JP.gray2,8,false);T(ctPage,pr.emotions.join('・'),40,py+10,JP.ink,9,false);py+=15;}
+          for(var fi=0;fi<fields.length;fi+=2){
+            var rowEnd=py+10;
+            [fields[fi],fields[fi+1]].forEach(function(f,ci){
+              if(!f) return;
+              var fx=14+ci*93;
+              T(ctPage,f[0],fx,py+10,JP.gray2,8,false);
+              var e=WT(ctPage,f[1],fx+26,py+10,63,11,JP.ink,9);
+              if(e>rowEnd) rowEnd=e;
+            });
+            py=rowEnd-10+4;
+          }
+          if(pr.emotions&&pr.emotions.length){T(ctPage,'情緒',14,py+10,JP.gray2,8,false);var e2=WT(ctPage,pr.emotions.join('・'),40,py+10,PW-56,11,JP.ink,9);py=e2-10+4;}
           if(pr.notes)py=WT(ctPage,pr.notes,14,py+10,PW-28,14,JP.gray1,9);
           LINE(ctPage,14,py+3,PW-14,py+3,JP.gray4,0.7);py+=9;
         });

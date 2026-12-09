@@ -5983,7 +5983,15 @@ function showQuotePDF(bookId){
   }
   if(cal.transportTotal>0) rows+='<tr><td>交通費</td><td>—</td><td>—</td><td>$'+cal.transportTotal+'</td></tr>';
   if(cal.urgent>0) rows+='<tr><td>緊急加收</td><td>—</td><td>—</td><td>$'+cal.urgent+'</td></tr>';
-  if(cal.sitterExtraTotal>0) rows+='<tr><td>保母額外費用</td><td>—</td><td>—</td><td>$'+cal.sitterExtraTotal+'</td></tr>';
+  if(cal.sitterExtraTotal>0){
+    var _sef=(bk.sitterExtraFees||[]).filter(function(f){return f&&(f.name||f.unitPrice);});
+    if(_sef.length){
+      _sef.forEach(function(f){
+        var _u=Number(f.unitPrice)||0,_t=Number(f.times)||1;
+        rows+='<tr><td>'+(f.category?f.category+'：':'')+(f.name||'保母額外費用')+'</td><td>$'+_u+'/次</td><td>'+_t+'次</td><td>$'+(_u*_t)+'</td></tr>';
+      });
+    } else rows+='<tr><td>保母額外費用</td><td>—</td><td>—</td><td>$'+cal.sitterExtraTotal+'</td></tr>';
+  }
   if(cal.manualAdj&&cal.manualAdj!==0) rows+='<tr><td>調整金額</td><td>—</td><td>—</td><td>$'+cal.manualAdj+'</td></tr>';
   var totalAmt=cal.total||0;
   var html='<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8">'
@@ -6009,10 +6017,10 @@ function showQuotePDF(bookId){
     +'td{border:1px solid #d4a0b8;padding:6px 10px;}'
     +'tfoot tr{background:#f9f0f4;font-weight:700;}'
     +'.section-title{font-size:12.5px;font-weight:700;color:#8B4B6B;border-left:4px solid #c8a0a0;padding-left:8px;margin:12px 0 7px;}'
-    +'.policy{font-size:11px;color:#444;line-height:1.85;}'
-    +'.policy p{margin-bottom:3px;}'
+    +'.policy{font-size:13.5px;color:#333;line-height:1.95;text-align:justify;}'
+    +'.policy p{margin-bottom:5px;}'
     +'.sigs{display:flex;gap:40px;margin-top:20px;}'
-    +'.sig-box{flex:1;border-top:1.5px solid #c8a0a0;padding-top:7px;text-align:center;font-size:11.5px;color:#8B4B6B;}'
+    +'.sig-box{flex:1;padding-top:7px;text-align:center;font-size:11.5px;color:#8B4B6B;}'
     +'.sig-space{height:46px;}'
     +'.footer-note{text-align:center;font-size:9.5px;color:#aaa;margin-top:16px;border-top:1px solid #eee;padding-top:7px;}'
     +'.print-btn{display:block;margin:14px auto 10px;padding:9px 36px;background:#8B4B6B;color:#fff;border:none;border-radius:8px;font-size:14px;cursor:pointer;}'
@@ -6043,21 +6051,21 @@ function showQuotePDF(bookId){
     +'<p>▲服務5日前告知，可協助改期一次。▲1日內取消，酌收300空檔費。</p>'
     +'<p>家訪後確定由貓窩服務~請於兩日內轉帳【全額】費用，作為預定褓姆檔期。</p>'
     +'<p>🔺因檔期已為您保留，褓姆無法安排其他案件，固需提前收取費用</p>'
-    +'<p>&nbsp;</p>'
+    +'<p style="height:8px;margin:0;"></p>'
     +'<p>若服務期間發生不可預期之天災或因寵物『健康&amp;行為狀況』需提前結束</p>'
     +'<p>🔺可依實際照護天數退款。</p>'
     +'<p>🔺其他無故突然取消，僅接受延期使用述不退款。</p>'
-    +'<p>&nbsp;</p>'
+    +'<p style="height:8px;margin:0;"></p>'
     +'<p>如遇因政府『停班停課&amp;颱風影響航班』之不可預期之因素</p>'
     +'<p>1. 導致雇主行程變動，可接受全額退款（需提供行程延誤截圖之證明）</p>'
     +'<p>2. 若當日仍需保母到府，則會依通勤補貼協商</p>'
     +'<p>🔺因路途安危，將額外請款單趟$200之款項作為計程車車資補貼</p>'
-    +'<p>&nbsp;</p>'
+    +'<p style="height:8px;margin:0;"></p>'
     +'<p>如發生緊急醫療狀況，將第一時間聯繫飼主並依授權協議處理</p>'
     +'<p>🔺相關醫療與交通費用由飼主負擔。</p>'
     +'<p>🔺飼主需當日【自行匯款】給動物醫院（保母不代墊費用）</p>'
     +'<p>🔺交通費與臨時帶看費用需當日結清</p>'
-    +'<p>&nbsp;</p>'
+    +'<p style="height:8px;margin:0;"></p>'
     +'<p>飼主可自行留底保存。🔺若日後有爭議，此收據可做有效行使合約。</p>'
     +'</div>'
     +'<div class="sigs">'
@@ -12382,7 +12390,15 @@ function showQuotePDF(bookId){
   }
   if(cal.transportTotal>0) rows+='<tr><td>交通費</td><td>—</td><td>—</td><td>$'+cal.transportTotal+'</td></tr>';
   if(cal.urgent>0) rows+='<tr><td>緊急加收</td><td>—</td><td>—</td><td>$'+cal.urgent+'</td></tr>';
-  if(cal.sitterExtraTotal>0) rows+='<tr><td>保母額外費用</td><td>—</td><td>—</td><td>$'+cal.sitterExtraTotal+'</td></tr>';
+  if(cal.sitterExtraTotal>0){
+    var _sef=(bk.sitterExtraFees||[]).filter(function(f){return f&&(f.name||f.unitPrice);});
+    if(_sef.length){
+      _sef.forEach(function(f){
+        var _u=Number(f.unitPrice)||0,_t=Number(f.times)||1;
+        rows+='<tr><td>'+(f.category?f.category+'：':'')+(f.name||'保母額外費用')+'</td><td>$'+_u+'/次</td><td>'+_t+'次</td><td>$'+(_u*_t)+'</td></tr>';
+      });
+    } else rows+='<tr><td>保母額外費用</td><td>—</td><td>—</td><td>$'+cal.sitterExtraTotal+'</td></tr>';
+  }
   if(cal.manualAdj&&cal.manualAdj!==0) rows+='<tr><td>調整金額</td><td>—</td><td>—</td><td>$'+cal.manualAdj+'</td></tr>';
   var totalAmt=cal.total||0;
   var html='<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8">'
@@ -12408,10 +12424,10 @@ function showQuotePDF(bookId){
     +'td{border:1px solid #d4a0b8;padding:6px 10px;}'
     +'tfoot tr{background:#f9f0f4;font-weight:700;}'
     +'.section-title{font-size:12.5px;font-weight:700;color:#8B4B6B;border-left:4px solid #c8a0a0;padding-left:8px;margin:12px 0 7px;}'
-    +'.policy{font-size:11px;color:#444;line-height:1.85;}'
-    +'.policy p{margin-bottom:3px;}'
+    +'.policy{font-size:13.5px;color:#333;line-height:1.95;text-align:justify;}'
+    +'.policy p{margin-bottom:5px;}'
     +'.sigs{display:flex;gap:40px;margin-top:20px;}'
-    +'.sig-box{flex:1;border-top:1.5px solid #c8a0a0;padding-top:7px;text-align:center;font-size:11.5px;color:#8B4B6B;}'
+    +'.sig-box{flex:1;padding-top:7px;text-align:center;font-size:11.5px;color:#8B4B6B;}'
     +'.sig-space{height:46px;}'
     +'.footer-note{text-align:center;font-size:9.5px;color:#aaa;margin-top:16px;border-top:1px solid #eee;padding-top:7px;}'
     +'.print-btn{display:block;margin:14px auto 10px;padding:9px 36px;background:#8B4B6B;color:#fff;border:none;border-radius:8px;font-size:14px;cursor:pointer;}'
@@ -12442,21 +12458,21 @@ function showQuotePDF(bookId){
     +'<p>▲服務5日前告知，可協助改期一次。▲1日內取消，酌收300空檔費。</p>'
     +'<p>家訪後確定由貓窩服務~請於兩日內轉帳【全額】費用，作為預定褓姆檔期。</p>'
     +'<p>🔺因檔期已為您保留，褓姆無法安排其他案件，固需提前收取費用</p>'
-    +'<p>&nbsp;</p>'
+    +'<p style="height:8px;margin:0;"></p>'
     +'<p>若服務期間發生不可預期之天災或因寵物『健康&amp;行為狀況』需提前結束</p>'
     +'<p>🔺可依實際照護天數退款。</p>'
     +'<p>🔺其他無故突然取消，僅接受延期使用述不退款。</p>'
-    +'<p>&nbsp;</p>'
+    +'<p style="height:8px;margin:0;"></p>'
     +'<p>如遇因政府『停班停課&amp;颱風影響航班』之不可預期之因素</p>'
     +'<p>1. 導致雇主行程變動，可接受全額退款（需提供行程延誤截圖之證明）</p>'
     +'<p>2. 若當日仍需保母到府，則會依通勤補貼協商</p>'
     +'<p>🔺因路途安危，將額外請款單趟$200之款項作為計程車車資補貼</p>'
-    +'<p>&nbsp;</p>'
+    +'<p style="height:8px;margin:0;"></p>'
     +'<p>如發生緊急醫療狀況，將第一時間聯繫飼主並依授權協議處理</p>'
     +'<p>🔺相關醫療與交通費用由飼主負擔。</p>'
     +'<p>🔺飼主需當日【自行匯款】給動物醫院（保母不代墊費用）</p>'
     +'<p>🔺交通費與臨時帶看費用需當日結清</p>'
-    +'<p>&nbsp;</p>'
+    +'<p style="height:8px;margin:0;"></p>'
     +'<p>飼主可自行留底保存。🔺若日後有爭議，此收據可做有效行使合約。</p>'
     +'</div>'
     +'<div class="sigs">'

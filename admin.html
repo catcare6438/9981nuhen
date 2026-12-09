@@ -6185,25 +6185,25 @@ async function exportOrderPDF(bookId,btn){
     if(_logoImg){
       var lRatio = _logoImg.naturalWidth/_logoImg.naturalHeight;
       var lW = PW-48, lH = Math.round(lW/lRatio);
-      if(lH>210){ lH=210; lW=Math.round(lH*lRatio); }
+      if(lH>90){ lH=90; lW=Math.round(lH*lRatio); }
       c0.drawImage(_logoImg,(PW-lW)/2,28,lW,lH);
     }
 
-    LINE(c0,40,254,PW-40,254,JP.gray3,0.8);
+    LINE(c0,40,126,PW-40,126,JP.gray3,0.8);
 
-    var iy2=272;
+    var iy2=138;
     function cvRow(k,v,y){
       T(c0,k,44,y,JP.gray2,9,false);
-      T(c0,v,44,y+15,JP.ink,12,false);
+      T(c0,v,44,y+14,JP.ink,12,false);
     }
-    cvRow('飼主姓名',bk.ownerName||'—',iy2); iy2+=42;
-    cvRow('服務地址',bk.ownerAddr||'—',iy2); iy2+=42;
-    cvRow('服務日期',(bk.startDate||'—')+' ～ '+(bk.endDate||bk.startDate||'—'),iy2); iy2+=42;
-    cvRow('照護保母',reports.length>0?reports[0].sitter||'—':'—',iy2); iy2+=42;
-    LINE(c0,40,iy2+6,PW-40,iy2+6,JP.gray4,0.8);
-    T(c0,'共 '+reports.length+' 天照護紀錄',44,iy2+22,JP.gray2,9,false);
-    LINE(c0,40,PH-44,PW-40,PH-44,JP.gray3,0.8);
-    T(c0,'貓窩裏  到府寵物保母  感謝您對我們的信任 🐾',PW/2,PH-24,JP.gray2,9,false,'center');
+    cvRow('飼主姓名',bk.ownerName||'—',iy2); iy2+=28;
+    cvRow('服務地址',bk.ownerAddr||'—',iy2); iy2+=28;
+    cvRow('服務日期',(bk.startDate||'—')+' ～ '+(bk.endDate||bk.startDate||'—'),iy2); iy2+=28;
+    cvRow('照護保母',reports.length>0?reports[0].sitter||'—':'—',iy2); iy2+=28;
+    LINE(c0,40,iy2,PW-40,iy2,JP.gray4,0.8);
+    T(c0,'共 '+reports.length+' 天照護紀錄',44,iy2+14,JP.gray2,9,false);
+    LINE(c0,40,PH-20,PW-40,PH-20,JP.gray3,0.8);
+    T(c0,'貓窩裏  到府寵物保母  感謝您對我們的信任',PW/2,PH-9,JP.gray2,9,false,'center');
     addToPDF(cv0,true);
 
     // ════════════ 每日回報 ════════════
@@ -6262,6 +6262,7 @@ async function exportOrderPDF(bookId,btn){
       var petRepPages=[];
       for(var pp=0;pp<petReps.length;pp+=PETS_PER_PAGE) petRepPages.push(petReps.slice(pp,pp+PETS_PER_PAGE));
       if(!petRepPages.length) petRepPages.push([]);
+      var extraPetPages=[];
       var pyAfterFirstPage=py; // 記錄第一頁渲染後的py位置
       petRepPages.forEach(function(pageReps,pageIdx){
         var isFirst=(pageIdx===0);
@@ -6295,11 +6296,21 @@ async function exportOrderPDF(bookId,btn){
         } else {
           ctPage.fillStyle=pal.bar;ctPage.fillRect(0,PH-16,PW,16);
           T(ctPage,'貓窩裏  Day '+(ri+1)+'  '+dateStr,PW/2,PH-4,pal.bg,8,false,'center');
-          addToPDF(cvPage,false);
+          extraPetPages.push(cvPage);
         }
       });
       py=pyAfterFirstPage; // 還原第一頁的py，供後續日記等渲染使用
 
+      if(diary&&py>PH-90){
+        ctT.fillStyle=pal.bar;ctT.fillRect(0,PH-16,PW,16);
+        T(ctT,'貓窩裏  Day '+(ri+1)+'  '+dateStr,PW/2,PH-4,pal.bg,8,false,'center');
+        addToPDF(cvT,false);
+        var _mk=mkCV();cvT=_mk.cv;ctT=_mk.ctx;
+        ctT.fillStyle='#FFFFFF';ctT.fillRect(0,0,PW,PH);
+        ctT.fillStyle=pal.bar;ctT.fillRect(0,0,PW,44);
+        T(ctT,'Day '+(ri+1)+'  保母日記',14,28,pal.bg,14,true);
+        py=56;
+      }
       if(diary){
         ctT.fillStyle=pal.bar; ctT.fillRect(14,py,3,40);
         T(ctT,'保母日記',20,py+10,JP.gray2,8,false);
@@ -6309,6 +6320,7 @@ async function exportOrderPDF(bookId,btn){
       ctT.fillStyle=pal.bar; ctT.fillRect(0,PH-16,PW,16);
       T(ctT,'貓窩裏  Day '+(ri+1)+'  '+dateStr,PW/2,PH-4,pal.bg,8,false,'center');
       addToPDF(cvT,false);
+      extraPetPages.forEach(function(c){addToPDF(c,false);});
 
       // ── 照片頁（每頁4張，寵物照與清潔照分開） ──
       function drawPhotoPage(imgArr, title, palC){
@@ -12502,25 +12514,25 @@ async function exportOrderPDF(bookId,btn){
     if(_logoImg){
       var lRatio = _logoImg.naturalWidth/_logoImg.naturalHeight;
       var lW = PW-48, lH = Math.round(lW/lRatio);
-      if(lH>210){ lH=210; lW=Math.round(lH*lRatio); }
+      if(lH>90){ lH=90; lW=Math.round(lH*lRatio); }
       c0.drawImage(_logoImg,(PW-lW)/2,28,lW,lH);
     }
 
-    LINE(c0,40,254,PW-40,254,JP.gray3,0.8);
+    LINE(c0,40,126,PW-40,126,JP.gray3,0.8);
 
-    var iy2=272;
+    var iy2=138;
     function cvRow(k,v,y){
       T(c0,k,44,y,JP.gray2,9,false);
-      T(c0,v,44,y+15,JP.ink,12,false);
+      T(c0,v,44,y+14,JP.ink,12,false);
     }
-    cvRow('飼主姓名',bk.ownerName||'—',iy2); iy2+=42;
-    cvRow('服務地址',bk.ownerAddr||'—',iy2); iy2+=42;
-    cvRow('服務日期',(bk.startDate||'—')+' ～ '+(bk.endDate||bk.startDate||'—'),iy2); iy2+=42;
-    cvRow('照護保母',reports.length>0?reports[0].sitter||'—':'—',iy2); iy2+=42;
-    LINE(c0,40,iy2+6,PW-40,iy2+6,JP.gray4,0.8);
-    T(c0,'共 '+reports.length+' 天照護紀錄',44,iy2+22,JP.gray2,9,false);
-    LINE(c0,40,PH-44,PW-40,PH-44,JP.gray3,0.8);
-    T(c0,'貓窩裏  到府寵物保母  感謝您對我們的信任 🐾',PW/2,PH-24,JP.gray2,9,false,'center');
+    cvRow('飼主姓名',bk.ownerName||'—',iy2); iy2+=28;
+    cvRow('服務地址',bk.ownerAddr||'—',iy2); iy2+=28;
+    cvRow('服務日期',(bk.startDate||'—')+' ～ '+(bk.endDate||bk.startDate||'—'),iy2); iy2+=28;
+    cvRow('照護保母',reports.length>0?reports[0].sitter||'—':'—',iy2); iy2+=28;
+    LINE(c0,40,iy2,PW-40,iy2,JP.gray4,0.8);
+    T(c0,'共 '+reports.length+' 天照護紀錄',44,iy2+14,JP.gray2,9,false);
+    LINE(c0,40,PH-20,PW-40,PH-20,JP.gray3,0.8);
+    T(c0,'貓窩裏  到府寵物保母  感謝您對我們的信任',PW/2,PH-9,JP.gray2,9,false,'center');
     addToPDF(cv0,true);
 
     // ════════════ 每日回報 ════════════
@@ -12579,6 +12591,7 @@ async function exportOrderPDF(bookId,btn){
       var petRepPages=[];
       for(var pp=0;pp<petReps.length;pp+=PETS_PER_PAGE) petRepPages.push(petReps.slice(pp,pp+PETS_PER_PAGE));
       if(!petRepPages.length) petRepPages.push([]);
+      var extraPetPages=[];
       var pyAfterFirstPage=py; // 記錄第一頁渲染後的py位置
       petRepPages.forEach(function(pageReps,pageIdx){
         var isFirst=(pageIdx===0);
@@ -12612,11 +12625,21 @@ async function exportOrderPDF(bookId,btn){
         } else {
           ctPage.fillStyle=pal.bar;ctPage.fillRect(0,PH-16,PW,16);
           T(ctPage,'貓窩裏  Day '+(ri+1)+'  '+dateStr,PW/2,PH-4,pal.bg,8,false,'center');
-          addToPDF(cvPage,false);
+          extraPetPages.push(cvPage);
         }
       });
       py=pyAfterFirstPage; // 還原第一頁的py，供後續日記等渲染使用
 
+      if(diary&&py>PH-90){
+        ctT.fillStyle=pal.bar;ctT.fillRect(0,PH-16,PW,16);
+        T(ctT,'貓窩裏  Day '+(ri+1)+'  '+dateStr,PW/2,PH-4,pal.bg,8,false,'center');
+        addToPDF(cvT,false);
+        var _mk=mkCV();cvT=_mk.cv;ctT=_mk.ctx;
+        ctT.fillStyle='#FFFFFF';ctT.fillRect(0,0,PW,PH);
+        ctT.fillStyle=pal.bar;ctT.fillRect(0,0,PW,44);
+        T(ctT,'Day '+(ri+1)+'  保母日記',14,28,pal.bg,14,true);
+        py=56;
+      }
       if(diary){
         ctT.fillStyle=pal.bar; ctT.fillRect(14,py,3,40);
         T(ctT,'保母日記',20,py+10,JP.gray2,8,false);
@@ -12626,6 +12649,7 @@ async function exportOrderPDF(bookId,btn){
       ctT.fillStyle=pal.bar; ctT.fillRect(0,PH-16,PW,16);
       T(ctT,'貓窩裏  Day '+(ri+1)+'  '+dateStr,PW/2,PH-4,pal.bg,8,false,'center');
       addToPDF(cvT,false);
+      extraPetPages.forEach(function(c){addToPDF(c,false);});
 
       // ── 照片頁（每頁4張，寵物照與清潔照分開） ──
       function drawPhotoPage(imgArr, title, palC){

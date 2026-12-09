@@ -6070,40 +6070,123 @@ function showQuotePDF(bookId){
   if(!w){alert('請允許彈出視窗以顯示報價單');return;}
   w.document.write(html);w.document.close();
 }
-async function exportOrderPDF(bookId,btn){
-  btn=btn||document.querySelector('[data-id="'+bookId+'"][onclick*="exportOrderPDF"]');
-  if(btn){btn.textContent='⏳ 產出中...';btn.disabled=true;}
-  var bkE=(_bCache||[]).find(function(x){return String(x.id)===String(bookId);});
-  if(!bkE){alert('找不到訂單');if(btn){btn.textContent='📄 打包PDF';btn.disabled=false;}return;}
-  var bk=bkE;
-  try{
-    var jsPDF=window.jspdf&&window.jspdf.jsPDF||window.jsPDF;
-    if(!jsPDF){alert('PDF函式庫未載入');if(btn){btn.textContent='📄 打包PDF';btn.disabled=false;}return;}
-    var doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
-    var PW=210,PH=297;
+async function exportOrderPDF(bookId){
+  var bk=(_bCache||[]).find(function(x){return String(x.id)===String(bookId);});
+  if(!bk){alert('找不到訂單');return;}
 
-    // 載入圖片（失敗回傳 null，不中斷整份PDF）
-    function loadImg(src){
-      return new Promise(function(resolve){
-        if(!src){resolve(null);return;}
-        var im=new Image();
-        im.crossOrigin='anonymous';
-        im.onload=function(){resolve(im);};
-        im.onerror=function(){resolve(null);};
-        im.src=src;
-      });
-    }
-    // 讀取此訂單所有回報（依時間由舊到新）
-    var reports=[];
+  var allReports=[];
+  try{
+    var repRes=await fetch('https://catwoli-api.catwoli6644.workers.dev/reports?book_id='+bookId);
+    var rj=await repRes.json();
+    allReports=(Array.isArray(rj)?rj:[]).sort(function(a,b){return (a.date||'').localeCompare(b.date||'');});
+  }catch(e){}
+
+  if(!allReports.length){alert('此訂單尚無照護回報');return;}
+
+  if(allReports.length===1){await _doPDF(bookId,bk,allReports);return;}
+
+  // 用 DOM 建立，完全避免引號問題
+  // 用 DOM 方式建立對話框（避免字串引號問題）
+  var dialog=document.createElement('div');
+  dialog.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;';
+  var box=document.createElement('div');
+  box.style.cssText='background:#fff;border-radius:16px;padding:24px;width:440px;max-width:90vw;box-shadow:0 8px 32px rgba(0,0,0,.2);';
+  var title=document.createElement('h3');
+  title.style.cssText='margin:0 0 16px;font-size:1rem;color:var(--pk);';
+  title.textContent='📄 選擇要打包的照護紀錄';
+  var p=document.createElement('p');
+  p.style.cssText='font-size:.82rem;color:var(--tl);margin-bottom:12px;';
+  p.textContent='飼主：'+bk.ownerName+' ｜ 共 '+allReports.length+' 次照護';
+  box.appendChild(title);
+  box.appendChild(p);
+  var btnRow=document.createElement('div');
+  btnRow.style.cssText='margin-bottom:10px;display:flex;gap:8px;';
+  var list=document.createElement('div');
+  list.style.cssText='display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;';
+  var btnAll=document.createElement('button');
+  btnAll.textContent='全選';
+  btnAll.style.cssText='padding:4px 10px;font-size:.76rem;border:1.5px solid var(--pk3);border-radius:6px;background:var(--pk4);color:var(--pk);cursor:pointer;';
+  btnAll.onclick=function(){list.querySelectorAll('input').forEach(function(x){x.checked=true;});};
+  var btnNone=document.createElement('button');
+  btnNone.textContent='全不選';
+  btnNone.style.cssText='padding:4px 10px;font-size:.76rem;border:1.5px solid #ddd;border-radius:6px;background:#f5f5f5;cursor:pointer;';
+  btnNone.onclick=function(){list.querySelectorAll('input').forEach(function(x){x.checked=false;});};
+  btnRow.appendChild(btnAll);
+  btnRow.appendChild(btnNone);
+  box.appendChild(btnRow);
+  allReports.forEach(function(r,i){
+    var lbl=document.createElement('label');
+    lbl.style.cssText='display:flex;align-items:center;gap:8px;padding:8px 10px;border:1.5px solid var(--pk3);border-radius:8px;cursor:pointer;font-size:.84rem;';
+    var cb=document.createElement('input');
+    cb.type='checkbox'; cb.checked=true; cb.value=String(i);
+    cb.style.cssText='width:16px;height:16px;accent-color:var(--pk);';
+    var sp=document.createElement('span');
+    sp.textContent='第'+(i+1)+'次　'+(r.date||'')+'　保母：'+(r.sitter||'—');
+    lbl.appendChild(cb); lbl.appendChild(sp);
+    list.appendChild(lbl);
+  });
+  box.appendChild(list);
+  var footRow=document.createElement('div');
+  footRow.style.cssText='display:flex;gap:8px;margin-top:16px;';
+  var goBtn=document.createElement('button');
+  goBtn.textContent='📄 開始打包';
+  goBtn.style.cssText='flex:1;padding:10px;background:var(--pk);color:#fff;border:none;border-radius:10px;font-weight:800;cursor:pointer;';
+  goBtn.onclick=async function(){
+    var sel=[];
+    list.querySelectorAll('input:checked').forEach(function(cb){sel.push(allReports[parseInt(cb.value)]);});
+    if(!sel.length){alert('請至少選擇一次');return;}
+    dialog.remove();
+    await _doPDF(bookId,bk,sel);
+  };
+  var cancelBtn=document.createElement('button');
+  cancelBtn.textContent='取消';
+  cancelBtn.style.cssText='flex:1;padding:10px;background:#f5f5f5;border:1.5px solid #ddd;border-radius:10px;font-weight:800;cursor:pointer;';
+  cancelBtn.onclick=function(){dialog.remove();};
+  footRow.appendChild(goBtn); footRow.appendChild(cancelBtn);
+  box.appendChild(footRow);
+  dialog.appendChild(box);
+  document.body.appendChild(dialog);
+}
+
+async function _doPDF(bookId, bk, reports){
+  var btn=document.querySelector('[data-id="'+bookId+'"][onclick*="exportOrderPDF"]');
+  if(btn){btn.textContent='⏳ 產生中...';btn.disabled=true;}
+  try{
+    // 解析 assignedTo（可能是 JSON array 或純字串）
+    var assignedStr='';
     try{
-      var _rr=await fetch('https://catwoli-api.catwoli6644.workers.dev/reports?book_id='+encodeURIComponent(bookId));
-      var _rj=await _rr.json();
-      reports=(Array.isArray(_rj)?_rj:[]).sort(function(a,b){return (Number(a.ts)||0)-(Number(b.ts)||0);});
-    }catch(e){console.warn('reports fetch failed',e);}
-    if(!reports.length){
-      alert('此訂單尚無回報記錄，無法打包PDF');
-      if(btn){btn.textContent='📄 打包PDF';btn.disabled=false;}
-      return;
+      var at=bk.assignedTo||bk.assigned_to||'';
+      if(at.startsWith('[')){ var aj=JSON.parse(at); assignedStr=aj.map(function(x){return x.sitter||x.name||'';}).filter(Boolean).join('、'); }
+      else assignedStr=at;
+    }catch(e){assignedStr=bk.assignedTo||'';}
+
+    const {jsPDF}=window.jspdf;
+    var doc=new jsPDF({orientation:'portrait',unit:'pt',format:'a4'});
+    var PW=595,PH=842;
+
+    // 每日顏色輪
+    var DAY_COLORS=[
+      ['#FF4F7B','#FF8FAB'],
+      ['#7C3AED','#A78BFA'],
+      ['#0369A1','#38BDF8'],
+      ['#065F46','#34D399'],
+      ['#B45309','#FCD34D'],
+      ['#BE185D','#F472B6'],
+      ['#1D4ED8','#93C5FD'],
+    ];
+
+    async function loadImg(url){
+      return new Promise(function(res){
+        if(!url){res(null);return;}
+        // 支援 http URL 和 base64 data URL
+        if(!url.startsWith('http')&&!url.startsWith('data:')){res(null);return;}
+        var img=new Image();
+        if(url.startsWith('http')) img.crossOrigin='anonymous';
+        var t=setTimeout(function(){res(null);},8000);
+        img.onload=function(){clearTimeout(t);res(img);};
+        img.onerror=function(){clearTimeout(t);res(null);};
+        img.src=url;
+      });
     }
 
     function mkCV(){
@@ -6185,25 +6268,25 @@ async function exportOrderPDF(bookId,btn){
     if(_logoImg){
       var lRatio = _logoImg.naturalWidth/_logoImg.naturalHeight;
       var lW = PW-48, lH = Math.round(lW/lRatio);
-      if(lH>90){ lH=90; lW=Math.round(lH*lRatio); }
+      if(lH>210){ lH=210; lW=Math.round(lH*lRatio); }
       c0.drawImage(_logoImg,(PW-lW)/2,28,lW,lH);
     }
 
-    LINE(c0,40,126,PW-40,126,JP.gray3,0.8);
+    LINE(c0,40,254,PW-40,254,JP.gray3,0.8);
 
-    var iy2=138;
+    var iy2=272;
     function cvRow(k,v,y){
       T(c0,k,44,y,JP.gray2,9,false);
-      T(c0,v,44,y+14,JP.ink,12,false);
+      T(c0,v,44,y+15,JP.ink,12,false);
     }
-    cvRow('飼主姓名',bk.ownerName||'—',iy2); iy2+=28;
-    cvRow('服務地址',bk.ownerAddr||'—',iy2); iy2+=28;
-    cvRow('服務日期',(bk.startDate||'—')+' ～ '+(bk.endDate||bk.startDate||'—'),iy2); iy2+=28;
-    cvRow('照護保母',reports.length>0?reports[0].sitter||'—':'—',iy2); iy2+=28;
-    LINE(c0,40,iy2,PW-40,iy2,JP.gray4,0.8);
-    T(c0,'共 '+reports.length+' 天照護紀錄',44,iy2+14,JP.gray2,9,false);
-    LINE(c0,40,PH-20,PW-40,PH-20,JP.gray3,0.8);
-    T(c0,'貓窩裏  到府寵物保母  感謝您對我們的信任',PW/2,PH-9,JP.gray2,9,false,'center');
+    cvRow('飼主姓名',bk.ownerName||'—',iy2); iy2+=42;
+    cvRow('服務地址',bk.ownerAddr||'—',iy2); iy2+=42;
+    cvRow('服務日期',(bk.startDate||'—')+' ～ '+(bk.endDate||bk.startDate||'—'),iy2); iy2+=42;
+    cvRow('照護保母',reports.length>0?reports[0].sitter||'—':'—',iy2); iy2+=42;
+    LINE(c0,40,iy2+6,PW-40,iy2+6,JP.gray4,0.8);
+    T(c0,'共 '+reports.length+' 天照護紀錄',44,iy2+22,JP.gray2,9,false);
+    LINE(c0,40,PH-44,PW-40,PH-44,JP.gray3,0.8);
+    T(c0,'貓窩裏  到府寵物保母  感謝您對我們的信任 🐾',PW/2,PH-24,JP.gray2,9,false,'center');
     addToPDF(cv0,true);
 
     // ════════════ 每日回報 ════════════
@@ -6258,11 +6341,10 @@ async function exportOrderPDF(bookId,btn){
       }
 
       // ── 寵物回報：每頁5隻 ──
-      var PETS_PER_PAGE=4;
+      var PETS_PER_PAGE=5;
       var petRepPages=[];
       for(var pp=0;pp<petReps.length;pp+=PETS_PER_PAGE) petRepPages.push(petReps.slice(pp,pp+PETS_PER_PAGE));
       if(!petRepPages.length) petRepPages.push([]);
-      var extraPetPages=[];
       var pyAfterFirstPage=py; // 記錄第一頁渲染後的py位置
       petRepPages.forEach(function(pageReps,pageIdx){
         var isFirst=(pageIdx===0);
@@ -6284,18 +6366,10 @@ async function exportOrderPDF(bookId,btn){
           ctPage.fillStyle=pal.light;ctPage.fillRect(14,py,PW-28,15);
           T(ctPage,'🐾 '+pName,18,py+11,pal.text,9,true);py+=17;
           var fields=[['精神',pr.spirit],['眼睛',pr.eyes],['飲食',pr.food||pr.eating],['飲水',pr.water||pr.drinking],['排便',pr.poop],['排尿',pr.urine]].filter(function(f){return f[1];});
-          for(var fi=0;fi<fields.length;fi+=2){
-            var rowEnd=py+10;
-            [fields[fi],fields[fi+1]].forEach(function(f,ci){
-              if(!f) return;
-              var fx=14+ci*93;
-              T(ctPage,f[0],fx,py+10,JP.gray2,8,false);
-              var e=WT(ctPage,f[1],fx+26,py+10,63,11,JP.ink,9);
-              if(e>rowEnd) rowEnd=e;
-            });
-            py=rowEnd-10+4;
-          }
-          if(pr.emotions&&pr.emotions.length){T(ctPage,'情緒',14,py+10,JP.gray2,8,false);var e2=WT(ctPage,pr.emotions.join('・'),40,py+10,PW-56,11,JP.ink,9);py=e2-10+4;}
+          var col=0;
+          fields.forEach(function(f){var fx=14+col*145;T(ctPage,f[0],fx,py+10,JP.gray2,8,false);T(ctPage,f[1],fx+28,py+10,JP.ink,9,false);col++;if(col>=2){col=0;py+=15;}});
+          if(col>0)py+=15;
+          if(pr.emotions&&pr.emotions.length){T(ctPage,'情緒',14,py+10,JP.gray2,8,false);T(ctPage,pr.emotions.join('・'),40,py+10,JP.ink,9,false);py+=15;}
           if(pr.notes)py=WT(ctPage,pr.notes,14,py+10,PW-28,14,JP.gray1,9);
           LINE(ctPage,14,py+3,PW-14,py+3,JP.gray4,0.7);py+=9;
         });
@@ -6304,21 +6378,11 @@ async function exportOrderPDF(bookId,btn){
         } else {
           ctPage.fillStyle=pal.bar;ctPage.fillRect(0,PH-16,PW,16);
           T(ctPage,'貓窩裏  Day '+(ri+1)+'  '+dateStr,PW/2,PH-4,pal.bg,8,false,'center');
-          extraPetPages.push(cvPage);
+          addToPDF(cvPage,false);
         }
       });
       py=pyAfterFirstPage; // 還原第一頁的py，供後續日記等渲染使用
 
-      if(diary&&py>PH-90){
-        ctT.fillStyle=pal.bar;ctT.fillRect(0,PH-16,PW,16);
-        T(ctT,'貓窩裏  Day '+(ri+1)+'  '+dateStr,PW/2,PH-4,pal.bg,8,false,'center');
-        addToPDF(cvT,false);
-        var _mk=mkCV();cvT=_mk.cv;ctT=_mk.ctx;
-        ctT.fillStyle='#FFFFFF';ctT.fillRect(0,0,PW,PH);
-        ctT.fillStyle=pal.bar;ctT.fillRect(0,0,PW,44);
-        T(ctT,'Day '+(ri+1)+'  保母日記',14,28,pal.bg,14,true);
-        py=56;
-      }
       if(diary){
         ctT.fillStyle=pal.bar; ctT.fillRect(14,py,3,40);
         T(ctT,'保母日記',20,py+10,JP.gray2,8,false);
@@ -6328,7 +6392,6 @@ async function exportOrderPDF(bookId,btn){
       ctT.fillStyle=pal.bar; ctT.fillRect(0,PH-16,PW,16);
       T(ctT,'貓窩裏  Day '+(ri+1)+'  '+dateStr,PW/2,PH-4,pal.bg,8,false,'center');
       addToPDF(cvT,false);
-      extraPetPages.forEach(function(c){addToPDF(c,false);});
 
       // ── 照片頁（每頁4張，寵物照與清潔照分開） ──
       function drawPhotoPage(imgArr, title, palC){
@@ -12407,40 +12470,123 @@ function showQuotePDF(bookId){
   w.document.write(html);w.document.close();
 }
 
-async function exportOrderPDF(bookId,btn){
-  btn=btn||document.querySelector('[data-id="'+bookId+'"][onclick*="exportOrderPDF"]');
-  if(btn){btn.textContent='⏳ 產出中...';btn.disabled=true;}
-  var bkE=(_bCache||[]).find(function(x){return String(x.id)===String(bookId);});
-  if(!bkE){alert('找不到訂單');if(btn){btn.textContent='📄 打包PDF';btn.disabled=false;}return;}
-  var bk=bkE;
-  try{
-    var jsPDF=window.jspdf&&window.jspdf.jsPDF||window.jsPDF;
-    if(!jsPDF){alert('PDF函式庫未載入');if(btn){btn.textContent='📄 打包PDF';btn.disabled=false;}return;}
-    var doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
-    var PW=210,PH=297;
+async function exportOrderPDF(bookId){
+  var bk=(_bCache||[]).find(function(x){return String(x.id)===String(bookId);});
+  if(!bk){alert('找不到訂單');return;}
 
-    // 載入圖片（失敗回傳 null，不中斷整份PDF）
-    function loadImg(src){
-      return new Promise(function(resolve){
-        if(!src){resolve(null);return;}
-        var im=new Image();
-        im.crossOrigin='anonymous';
-        im.onload=function(){resolve(im);};
-        im.onerror=function(){resolve(null);};
-        im.src=src;
-      });
-    }
-    // 讀取此訂單所有回報（依時間由舊到新）
-    var reports=[];
+  var allReports=[];
+  try{
+    var repRes=await fetch('https://catwoli-api.catwoli6644.workers.dev/reports?book_id='+bookId);
+    var rj=await repRes.json();
+    allReports=(Array.isArray(rj)?rj:[]).sort(function(a,b){return (a.date||'').localeCompare(b.date||'');});
+  }catch(e){}
+
+  if(!allReports.length){alert('此訂單尚無照護回報');return;}
+
+  if(allReports.length===1){await _doPDF(bookId,bk,allReports);return;}
+
+  // 用 DOM 建立，完全避免引號問題
+  // 用 DOM 方式建立對話框（避免字串引號問題）
+  var dialog=document.createElement('div');
+  dialog.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;';
+  var box=document.createElement('div');
+  box.style.cssText='background:#fff;border-radius:16px;padding:24px;width:440px;max-width:90vw;box-shadow:0 8px 32px rgba(0,0,0,.2);';
+  var title=document.createElement('h3');
+  title.style.cssText='margin:0 0 16px;font-size:1rem;color:var(--pk);';
+  title.textContent='📄 選擇要打包的照護紀錄';
+  var p=document.createElement('p');
+  p.style.cssText='font-size:.82rem;color:var(--tl);margin-bottom:12px;';
+  p.textContent='飼主：'+bk.ownerName+' ｜ 共 '+allReports.length+' 次照護';
+  box.appendChild(title);
+  box.appendChild(p);
+  var btnRow=document.createElement('div');
+  btnRow.style.cssText='margin-bottom:10px;display:flex;gap:8px;';
+  var list=document.createElement('div');
+  list.style.cssText='display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;';
+  var btnAll=document.createElement('button');
+  btnAll.textContent='全選';
+  btnAll.style.cssText='padding:4px 10px;font-size:.76rem;border:1.5px solid var(--pk3);border-radius:6px;background:var(--pk4);color:var(--pk);cursor:pointer;';
+  btnAll.onclick=function(){list.querySelectorAll('input').forEach(function(x){x.checked=true;});};
+  var btnNone=document.createElement('button');
+  btnNone.textContent='全不選';
+  btnNone.style.cssText='padding:4px 10px;font-size:.76rem;border:1.5px solid #ddd;border-radius:6px;background:#f5f5f5;cursor:pointer;';
+  btnNone.onclick=function(){list.querySelectorAll('input').forEach(function(x){x.checked=false;});};
+  btnRow.appendChild(btnAll);
+  btnRow.appendChild(btnNone);
+  box.appendChild(btnRow);
+  allReports.forEach(function(r,i){
+    var lbl=document.createElement('label');
+    lbl.style.cssText='display:flex;align-items:center;gap:8px;padding:8px 10px;border:1.5px solid var(--pk3);border-radius:8px;cursor:pointer;font-size:.84rem;';
+    var cb=document.createElement('input');
+    cb.type='checkbox'; cb.checked=true; cb.value=String(i);
+    cb.style.cssText='width:16px;height:16px;accent-color:var(--pk);';
+    var sp=document.createElement('span');
+    sp.textContent='第'+(i+1)+'次　'+(r.date||'')+'　保母：'+(r.sitter||'—');
+    lbl.appendChild(cb); lbl.appendChild(sp);
+    list.appendChild(lbl);
+  });
+  box.appendChild(list);
+  var footRow=document.createElement('div');
+  footRow.style.cssText='display:flex;gap:8px;margin-top:16px;';
+  var goBtn=document.createElement('button');
+  goBtn.textContent='📄 開始打包';
+  goBtn.style.cssText='flex:1;padding:10px;background:var(--pk);color:#fff;border:none;border-radius:10px;font-weight:800;cursor:pointer;';
+  goBtn.onclick=async function(){
+    var sel=[];
+    list.querySelectorAll('input:checked').forEach(function(cb){sel.push(allReports[parseInt(cb.value)]);});
+    if(!sel.length){alert('請至少選擇一次');return;}
+    dialog.remove();
+    await _doPDF(bookId,bk,sel);
+  };
+  var cancelBtn=document.createElement('button');
+  cancelBtn.textContent='取消';
+  cancelBtn.style.cssText='flex:1;padding:10px;background:#f5f5f5;border:1.5px solid #ddd;border-radius:10px;font-weight:800;cursor:pointer;';
+  cancelBtn.onclick=function(){dialog.remove();};
+  footRow.appendChild(goBtn); footRow.appendChild(cancelBtn);
+  box.appendChild(footRow);
+  dialog.appendChild(box);
+  document.body.appendChild(dialog);
+}
+
+async function _doPDF(bookId, bk, reports){
+  var btn=document.querySelector('[data-id="'+bookId+'"][onclick*="exportOrderPDF"]');
+  if(btn){btn.textContent='⏳ 產生中...';btn.disabled=true;}
+  try{
+    // 解析 assignedTo（可能是 JSON array 或純字串）
+    var assignedStr='';
     try{
-      var _rr=await fetch('https://catwoli-api.catwoli6644.workers.dev/reports?book_id='+encodeURIComponent(bookId));
-      var _rj=await _rr.json();
-      reports=(Array.isArray(_rj)?_rj:[]).sort(function(a,b){return (Number(a.ts)||0)-(Number(b.ts)||0);});
-    }catch(e){console.warn('reports fetch failed',e);}
-    if(!reports.length){
-      alert('此訂單尚無回報記錄，無法打包PDF');
-      if(btn){btn.textContent='📄 打包PDF';btn.disabled=false;}
-      return;
+      var at=bk.assignedTo||bk.assigned_to||'';
+      if(at.startsWith('[')){ var aj=JSON.parse(at); assignedStr=aj.map(function(x){return x.sitter||x.name||'';}).filter(Boolean).join('、'); }
+      else assignedStr=at;
+    }catch(e){assignedStr=bk.assignedTo||'';}
+
+    const {jsPDF}=window.jspdf;
+    var doc=new jsPDF({orientation:'portrait',unit:'pt',format:'a4'});
+    var PW=595,PH=842;
+
+    // 每日顏色輪
+    var DAY_COLORS=[
+      ['#FF4F7B','#FF8FAB'],
+      ['#7C3AED','#A78BFA'],
+      ['#0369A1','#38BDF8'],
+      ['#065F46','#34D399'],
+      ['#B45309','#FCD34D'],
+      ['#BE185D','#F472B6'],
+      ['#1D4ED8','#93C5FD'],
+    ];
+
+    async function loadImg(url){
+      return new Promise(function(res){
+        if(!url){res(null);return;}
+        // 支援 http URL 和 base64 data URL
+        if(!url.startsWith('http')&&!url.startsWith('data:')){res(null);return;}
+        var img=new Image();
+        if(url.startsWith('http')) img.crossOrigin='anonymous';
+        var t=setTimeout(function(){res(null);},8000);
+        img.onload=function(){clearTimeout(t);res(img);};
+        img.onerror=function(){clearTimeout(t);res(null);};
+        img.src=url;
+      });
     }
 
     function mkCV(){
@@ -12522,25 +12668,25 @@ async function exportOrderPDF(bookId,btn){
     if(_logoImg){
       var lRatio = _logoImg.naturalWidth/_logoImg.naturalHeight;
       var lW = PW-48, lH = Math.round(lW/lRatio);
-      if(lH>90){ lH=90; lW=Math.round(lH*lRatio); }
+      if(lH>210){ lH=210; lW=Math.round(lH*lRatio); }
       c0.drawImage(_logoImg,(PW-lW)/2,28,lW,lH);
     }
 
-    LINE(c0,40,126,PW-40,126,JP.gray3,0.8);
+    LINE(c0,40,254,PW-40,254,JP.gray3,0.8);
 
-    var iy2=138;
+    var iy2=272;
     function cvRow(k,v,y){
       T(c0,k,44,y,JP.gray2,9,false);
-      T(c0,v,44,y+14,JP.ink,12,false);
+      T(c0,v,44,y+15,JP.ink,12,false);
     }
-    cvRow('飼主姓名',bk.ownerName||'—',iy2); iy2+=28;
-    cvRow('服務地址',bk.ownerAddr||'—',iy2); iy2+=28;
-    cvRow('服務日期',(bk.startDate||'—')+' ～ '+(bk.endDate||bk.startDate||'—'),iy2); iy2+=28;
-    cvRow('照護保母',reports.length>0?reports[0].sitter||'—':'—',iy2); iy2+=28;
-    LINE(c0,40,iy2,PW-40,iy2,JP.gray4,0.8);
-    T(c0,'共 '+reports.length+' 天照護紀錄',44,iy2+14,JP.gray2,9,false);
-    LINE(c0,40,PH-20,PW-40,PH-20,JP.gray3,0.8);
-    T(c0,'貓窩裏  到府寵物保母  感謝您對我們的信任',PW/2,PH-9,JP.gray2,9,false,'center');
+    cvRow('飼主姓名',bk.ownerName||'—',iy2); iy2+=42;
+    cvRow('服務地址',bk.ownerAddr||'—',iy2); iy2+=42;
+    cvRow('服務日期',(bk.startDate||'—')+' ～ '+(bk.endDate||bk.startDate||'—'),iy2); iy2+=42;
+    cvRow('照護保母',reports.length>0?reports[0].sitter||'—':'—',iy2); iy2+=42;
+    LINE(c0,40,iy2+6,PW-40,iy2+6,JP.gray4,0.8);
+    T(c0,'共 '+reports.length+' 天照護紀錄',44,iy2+22,JP.gray2,9,false);
+    LINE(c0,40,PH-44,PW-40,PH-44,JP.gray3,0.8);
+    T(c0,'貓窩裏  到府寵物保母  感謝您對我們的信任 🐾',PW/2,PH-24,JP.gray2,9,false,'center');
     addToPDF(cv0,true);
 
     // ════════════ 每日回報 ════════════
@@ -12595,11 +12741,10 @@ async function exportOrderPDF(bookId,btn){
       }
 
       // ── 寵物回報：每頁5隻 ──
-      var PETS_PER_PAGE=4;
+      var PETS_PER_PAGE=5;
       var petRepPages=[];
       for(var pp=0;pp<petReps.length;pp+=PETS_PER_PAGE) petRepPages.push(petReps.slice(pp,pp+PETS_PER_PAGE));
       if(!petRepPages.length) petRepPages.push([]);
-      var extraPetPages=[];
       var pyAfterFirstPage=py; // 記錄第一頁渲染後的py位置
       petRepPages.forEach(function(pageReps,pageIdx){
         var isFirst=(pageIdx===0);
@@ -12621,18 +12766,10 @@ async function exportOrderPDF(bookId,btn){
           ctPage.fillStyle=pal.light;ctPage.fillRect(14,py,PW-28,15);
           T(ctPage,'🐾 '+pName,18,py+11,pal.text,9,true);py+=17;
           var fields=[['精神',pr.spirit],['眼睛',pr.eyes],['飲食',pr.food||pr.eating],['飲水',pr.water||pr.drinking],['排便',pr.poop],['排尿',pr.urine]].filter(function(f){return f[1];});
-          for(var fi=0;fi<fields.length;fi+=2){
-            var rowEnd=py+10;
-            [fields[fi],fields[fi+1]].forEach(function(f,ci){
-              if(!f) return;
-              var fx=14+ci*93;
-              T(ctPage,f[0],fx,py+10,JP.gray2,8,false);
-              var e=WT(ctPage,f[1],fx+26,py+10,63,11,JP.ink,9);
-              if(e>rowEnd) rowEnd=e;
-            });
-            py=rowEnd-10+4;
-          }
-          if(pr.emotions&&pr.emotions.length){T(ctPage,'情緒',14,py+10,JP.gray2,8,false);var e2=WT(ctPage,pr.emotions.join('・'),40,py+10,PW-56,11,JP.ink,9);py=e2-10+4;}
+          var col=0;
+          fields.forEach(function(f){var fx=14+col*145;T(ctPage,f[0],fx,py+10,JP.gray2,8,false);T(ctPage,f[1],fx+28,py+10,JP.ink,9,false);col++;if(col>=2){col=0;py+=15;}});
+          if(col>0)py+=15;
+          if(pr.emotions&&pr.emotions.length){T(ctPage,'情緒',14,py+10,JP.gray2,8,false);T(ctPage,pr.emotions.join('・'),40,py+10,JP.ink,9,false);py+=15;}
           if(pr.notes)py=WT(ctPage,pr.notes,14,py+10,PW-28,14,JP.gray1,9);
           LINE(ctPage,14,py+3,PW-14,py+3,JP.gray4,0.7);py+=9;
         });
@@ -12641,21 +12778,11 @@ async function exportOrderPDF(bookId,btn){
         } else {
           ctPage.fillStyle=pal.bar;ctPage.fillRect(0,PH-16,PW,16);
           T(ctPage,'貓窩裏  Day '+(ri+1)+'  '+dateStr,PW/2,PH-4,pal.bg,8,false,'center');
-          extraPetPages.push(cvPage);
+          addToPDF(cvPage,false);
         }
       });
       py=pyAfterFirstPage; // 還原第一頁的py，供後續日記等渲染使用
 
-      if(diary&&py>PH-90){
-        ctT.fillStyle=pal.bar;ctT.fillRect(0,PH-16,PW,16);
-        T(ctT,'貓窩裏  Day '+(ri+1)+'  '+dateStr,PW/2,PH-4,pal.bg,8,false,'center');
-        addToPDF(cvT,false);
-        var _mk=mkCV();cvT=_mk.cv;ctT=_mk.ctx;
-        ctT.fillStyle='#FFFFFF';ctT.fillRect(0,0,PW,PH);
-        ctT.fillStyle=pal.bar;ctT.fillRect(0,0,PW,44);
-        T(ctT,'Day '+(ri+1)+'  保母日記',14,28,pal.bg,14,true);
-        py=56;
-      }
       if(diary){
         ctT.fillStyle=pal.bar; ctT.fillRect(14,py,3,40);
         T(ctT,'保母日記',20,py+10,JP.gray2,8,false);
@@ -12665,7 +12792,6 @@ async function exportOrderPDF(bookId,btn){
       ctT.fillStyle=pal.bar; ctT.fillRect(0,PH-16,PW,16);
       T(ctT,'貓窩裏  Day '+(ri+1)+'  '+dateStr,PW/2,PH-4,pal.bg,8,false,'center');
       addToPDF(cvT,false);
-      extraPetPages.forEach(function(c){addToPDF(c,false);});
 
       // ── 照片頁（每頁4張，寵物照與清潔照分開） ──
       function drawPhotoPage(imgArr, title, palC){

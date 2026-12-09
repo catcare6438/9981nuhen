@@ -6082,6 +6082,30 @@ async function exportOrderPDF(bookId,btn){
     var doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
     var PW=210,PH=297;
 
+    // 載入圖片（失敗回傳 null，不中斷整份PDF）
+    function loadImg(src){
+      return new Promise(function(resolve){
+        if(!src){resolve(null);return;}
+        var im=new Image();
+        im.crossOrigin='anonymous';
+        im.onload=function(){resolve(im);};
+        im.onerror=function(){resolve(null);};
+        im.src=src;
+      });
+    }
+    // 讀取此訂單所有回報（依時間由舊到新）
+    var reports=[];
+    try{
+      var _rr=await fetch('https://catwoli-api.catwoli6644.workers.dev/reports?book_id='+encodeURIComponent(bookId));
+      var _rj=await _rr.json();
+      reports=(Array.isArray(_rj)?_rj:[]).sort(function(a,b){return (Number(a.ts)||0)-(Number(b.ts)||0);});
+    }catch(e){console.warn('reports fetch failed',e);}
+    if(!reports.length){
+      alert('此訂單尚無回報記錄，無法打包PDF');
+      if(btn){btn.textContent='📄 打包PDF';btn.disabled=false;}
+      return;
+    }
+
     function mkCV(){
       var cv=document.createElement('canvas');
       cv.width=PW*2;cv.height=PH*2;
@@ -12374,6 +12398,30 @@ async function exportOrderPDF(bookId,btn){
     if(!jsPDF){alert('PDF函式庫未載入');if(btn){btn.textContent='📄 打包PDF';btn.disabled=false;}return;}
     var doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
     var PW=210,PH=297;
+
+    // 載入圖片（失敗回傳 null，不中斷整份PDF）
+    function loadImg(src){
+      return new Promise(function(resolve){
+        if(!src){resolve(null);return;}
+        var im=new Image();
+        im.crossOrigin='anonymous';
+        im.onload=function(){resolve(im);};
+        im.onerror=function(){resolve(null);};
+        im.src=src;
+      });
+    }
+    // 讀取此訂單所有回報（依時間由舊到新）
+    var reports=[];
+    try{
+      var _rr=await fetch('https://catwoli-api.catwoli6644.workers.dev/reports?book_id='+encodeURIComponent(bookId));
+      var _rj=await _rr.json();
+      reports=(Array.isArray(_rj)?_rj:[]).sort(function(a,b){return (Number(a.ts)||0)-(Number(b.ts)||0);});
+    }catch(e){console.warn('reports fetch failed',e);}
+    if(!reports.length){
+      alert('此訂單尚無回報記錄，無法打包PDF');
+      if(btn){btn.textContent='📄 打包PDF';btn.disabled=false;}
+      return;
+    }
 
     function mkCV(){
       var cv=document.createElement('canvas');

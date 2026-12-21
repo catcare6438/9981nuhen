@@ -5938,7 +5938,9 @@ function showVisitForm(bookId){
   var slotStr=slotKeys.map(function(k){return SLOT_NAME[k]||k;}).join('、');
   var dateLine='到府日期：'+dateStr+(slotStr?'（'+slotStr+'）':'')+' 共'+dayCount+'日';
   var B='<span class="cb">□</span>';
-  function cbs(arr){return arr.map(function(x){return B+x;}).join(' ');}
+  function one(x){return x.charAt(0)==='*'?'<span>'+x.slice(1)+'</span>':'<span>'+B+x+'</span>';}
+  function its(a){return '<span class="its">'+a.map(one).join('')+'</span>';}
+  function row(lb,a){return '<div class="row"><span class="lb">'+lb+'</span>'+its(a)+'</div>';}
   var logo=(typeof CH_LOGO_B64!=='undefined'&&CH_LOGO_B64)?'<img src="'+CH_LOGO_B64+'" style="height:92px;max-width:200px;object-fit:contain;">':'<div style="font-size:30px;font-weight:900;color:#8B6B4B;">貓窩裏</div>';
   var html='<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8"><title>家訪表</title>'
   +'<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">'
@@ -5946,19 +5948,22 @@ function showVisitForm(bookId){
   +'<style>'
   +'*{box-sizing:border-box;margin:0;padding:0;}body{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#f5f5f5;color:#222;}'
   +'@page{size:A4;margin:0;}@media print{.no-print{display:none!important;}body{background:#fff;}.page{box-shadow:none;margin:0;}}'
-  +'.page{width:210mm;min-height:297mm;padding:12mm 13mm 10mm;margin:0 auto;background:#fff;box-shadow:0 2px 16px rgba(0,0,0,.12);position:relative;}'
+  +'.page{width:210mm;height:297mm;padding:11mm 13mm 9mm;margin:0 auto;background:#fff;box-shadow:0 2px 16px rgba(0,0,0,.12);position:relative;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;}'
+  +'.page>.rule,.page>.sub{text-align:justify;}'
   +'.top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}'
   +'.nm{font-size:26px;font-weight:900;color:#4a3a3a;}.nm small{font-size:15px;color:#bbb;font-weight:400;margin-left:8px;}'
   +'.ct{font-size:15px;color:#8a7380;margin-top:4px;line-height:1.5;}'
   +'.dl{font-size:15px;font-weight:700;margin-top:6px;}'
   +'.pill{display:inline-block;padding:6px 26px;border-radius:22px;font-size:13px;font-weight:900;color:#333;margin:12px 0 8px;}'
   +'.g{background:#D3E0CD;}.p{background:#F3DEDE;}.b{background:#EBDFDA;}'
-  +'.ln{font-size:13px;line-height:2;font-weight:700;}.cb{font-size:16px;margin-right:2px;}'
-  +'.in{padding-left:2em;}'
+  +'.ln{font-size:14px;font-weight:700;margin-left:14px;}.cb{font-size:17px;margin-right:3px;}'
+  +'.sec{display:flex;flex-direction:column;justify-content:space-between;}'
+  +'.hd{display:flex;align-items:center;margin:4px 0;}.hd .its{flex:1;margin-left:6px;font-size:14px;font-weight:700;}'
+  +'.row{display:flex;align-items:center;font-size:14px;font-weight:700;line-height:1.9;}.lb{flex:0 0 9.5em;}.its{flex:1;display:flex;justify-content:space-between;white-space:nowrap;}'
   +'.sep{border-top:1px solid #9bb394;margin:12px 0;}'
-  +'.rule{font-size:16px;font-weight:700;line-height:2.15;letter-spacing:1px;}'
+  +'.rule{font-size:16px;font-weight:700;line-height:1.8;letter-spacing:.5px;}'
   +'.rd{color:#E53935;}.ul{text-decoration:underline;}.sub{padding-left:2.5em;}'
-  +'.sigs{display:flex;justify-content:space-between;align-items:flex-end;margin-top:34px;height:90px;}'
+  +'.sigs{display:flex;justify-content:space-between;align-items:flex-end;height:64px;}'
   +'.sg{width:44%;border-top:1.5px solid #333;text-align:center;font-size:12px;font-weight:700;padding-top:6px;}'
   +'.stamp{font-family:"Ma Shan Zheng","Zhi Mang Xing",cursive;font-size:54px;color:#8B4B6B;transform:rotate(-8deg);letter-spacing:4px;line-height:1;margin:0 16px 8px 0;}'
   +'.btn{display:inline-block;margin:14px 6px 10px;padding:9px 30px;border:none;border-radius:8px;color:#fff;font-size:14px;cursor:pointer;}'
@@ -5969,21 +5974,21 @@ function showVisitForm(bookId){
   +'<div class="top"><div><div class="nm">'+esc(bk.ownerName)+'<small>#'+esc(bk.id)+'</small></div>'
   +'<div class="ct">📞 '+esc(bk.ownerPhone)+(bk.ownerAddr?' ｜ 📍 '+esc(bk.ownerAddr):'')+'</div>'
   +'<div class="dl">'+esc(dateLine)+'</div></div>'+logo+'</div>'
-  +'<div><span class="pill g">備品小調查</span><span class="ln" style="margin-left:24px;">• 寶貝飲食　類型：'+cbs(['乾飼料','濕食','鮮食','需泡水'])+'</span></div>'
-  +'<div class="ln">用品：'+cbs(['貓砂放置處','貓砂盆+鏟','貓砂機(使用說明/替換垃圾袋)','飼料','飼料機'])+'</div>'
-  +'<div class="ln in">'+cbs(['罐頭+湯匙+餐盤','洗碗處+洗潔精+洗碗布','飲水添加處','飲水機清洗步驟'])+'</div>'
-  +'<div class="ln">清潔：'+cbs(['掃拖用品','衛生紙','濕紙巾','垃圾桶','罐頭丟棄處'])+'</div>'
-  +'<div class="ln">垃圾：'+cbs(['大樓垃圾處理室'])+'　　　鑰匙安排：'+cbs(['管理室','保母','其他'])+'</div>'
-  +'<div><span class="pill g">健康與醫療</span></div>'
-  +'<div class="ln">是否有慢性疾病：'+cbs(['無','腎臟','肝臟','心臟','糖尿病','過敏','癲癇'])+'</div>'
-  +'<div class="ln">其他：＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿　'+cbs(['需多注意：＿＿＿＿＿＿＿'])+'</div>'
-  +'<div class="ln">是否需要餵藥/點藥：'+cbs(['不需要','口服','外用藥','點藥：(眼耳口)'])+'</div>'
-  +'<div class="ln">是否需添加保健品：'+cbs(['需要','不需要'])+'　　用藥&amp;保健品間隔/方式：＿＿＿＿＿＿＿＿</div>'
-  +'<div><span class="pill p">緊急狀況授權</span><span class="ln" style="margin-left:14px;">以下什麼情況下，需請保母立即送醫：</span></div>'
-  +'<div class="ln">'+cbs(['持續嘔吐','血便','呼吸急促','發燒','精神萎靡','意外受傷','都直接送醫','都先聯繫飼主'])+'</div>'
-  +'<div class="ln in">送醫選擇：'+cbs(['就近獸醫院','飼主指定醫院：＿＿＿＿＿＿＿＿'])+'</div>'
-  +'<div class="sep"></div>'
-  +'<div class="ln" style="font-size:15px;">是否同意貓窩裏使用毛孩肖像權，製作影片放社群分享　'+cbs(['同意毛孩上鏡','不同意'])+'</div>'
+  +'<div class="sec"><div class="hd"><span class="pill g">備品小調查</span><span class="ln">• 寶貝飲食　類型：</span>'+its(['乾飼料','濕食','鮮食','需泡水'])+'</div>'
+  +row('用品：',['貓砂放置處','貓砂盆+鏟','貓砂機(使用說明/替換垃圾袋)','飼料','飼料機'])
+  +row('',['罐頭+湯匙+餐盤','洗碗處+洗潔精+洗碗布','飲水添加處','飲水機清洗步驟'])
+  +row('清潔：',['掃拖用品','衛生紙','濕紙巾','垃圾桶','罐頭丟棄處'])
+  +row('垃圾：',['大樓垃圾處理室','*鑰匙安排：','管理室','保母','其他'])+'</div>'
+  +'<div class="sec"><div class="hd"><span class="pill g">健康與醫療</span></div>'
+  +row('是否有慢性疾病：',['無','腎臟','肝臟','心臟','糖尿病','過敏','癲癇'])
+  +row('其他：',['*＿＿＿＿＿＿＿＿＿＿＿＿＿＿','需多注意：＿＿＿＿＿＿＿＿'])
+  +row('是否需要餵藥/點藥：',['不需要','口服','外用藥','點藥：(眼耳口)'])
+  +row('是否需添加保健品：',['需要','不需要','*用藥&amp;保健品間隔/方式：＿＿＿＿＿＿'])+'</div>'
+  +'<div class="sec"><div class="hd"><span class="pill p">緊急狀況授權</span><span class="ln">以下什麼情況下，需請保母立即送醫：</span></div>'
+  +row('',['持續嘔吐','血便','呼吸急促','發燒','精神萎靡','意外受傷','都直接送醫','都先聯繫飼主'])
+  +row('送醫選擇：',['就近獸醫院','飼主指定醫院：＿＿＿＿＿＿＿＿'])+'</div>'
+  +'<div class="sec"><div class="sep"></div>'
+  +row('',['*是否同意貓窩裏使用毛孩肖像權，製作影片放社群分享','同意毛孩上鏡','不同意'])+'</div>'
   +'<div style="text-align:center;"><span class="pill b">照護服務與觀察回報說明</span></div>'
   +'<div class="rule">本服務為『<span class="rd">到府清潔/餵食/陪伴</span>』<span class="ul">無醫療</span>相關服務<br>'
   +'毛孩若具<span class="ul">攻擊性</span>，保母可<span class="ul">終止</span>服務並按實際服務結算費用<br>'
@@ -12454,7 +12459,9 @@ function showVisitForm(bookId){
   var slotStr=slotKeys.map(function(k){return SLOT_NAME[k]||k;}).join('、');
   var dateLine='到府日期：'+dateStr+(slotStr?'（'+slotStr+'）':'')+' 共'+dayCount+'日';
   var B='<span class="cb">□</span>';
-  function cbs(arr){return arr.map(function(x){return B+x;}).join(' ');}
+  function one(x){return x.charAt(0)==='*'?'<span>'+x.slice(1)+'</span>':'<span>'+B+x+'</span>';}
+  function its(a){return '<span class="its">'+a.map(one).join('')+'</span>';}
+  function row(lb,a){return '<div class="row"><span class="lb">'+lb+'</span>'+its(a)+'</div>';}
   var logo=(typeof CH_LOGO_B64!=='undefined'&&CH_LOGO_B64)?'<img src="'+CH_LOGO_B64+'" style="height:92px;max-width:200px;object-fit:contain;">':'<div style="font-size:30px;font-weight:900;color:#8B6B4B;">貓窩裏</div>';
   var html='<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8"><title>家訪表</title>'
   +'<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">'
@@ -12462,19 +12469,22 @@ function showVisitForm(bookId){
   +'<style>'
   +'*{box-sizing:border-box;margin:0;padding:0;}body{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#f5f5f5;color:#222;}'
   +'@page{size:A4;margin:0;}@media print{.no-print{display:none!important;}body{background:#fff;}.page{box-shadow:none;margin:0;}}'
-  +'.page{width:210mm;min-height:297mm;padding:12mm 13mm 10mm;margin:0 auto;background:#fff;box-shadow:0 2px 16px rgba(0,0,0,.12);position:relative;}'
+  +'.page{width:210mm;height:297mm;padding:11mm 13mm 9mm;margin:0 auto;background:#fff;box-shadow:0 2px 16px rgba(0,0,0,.12);position:relative;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;}'
+  +'.page>.rule,.page>.sub{text-align:justify;}'
   +'.top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}'
   +'.nm{font-size:26px;font-weight:900;color:#4a3a3a;}.nm small{font-size:15px;color:#bbb;font-weight:400;margin-left:8px;}'
   +'.ct{font-size:15px;color:#8a7380;margin-top:4px;line-height:1.5;}'
   +'.dl{font-size:15px;font-weight:700;margin-top:6px;}'
   +'.pill{display:inline-block;padding:6px 26px;border-radius:22px;font-size:13px;font-weight:900;color:#333;margin:12px 0 8px;}'
   +'.g{background:#D3E0CD;}.p{background:#F3DEDE;}.b{background:#EBDFDA;}'
-  +'.ln{font-size:13px;line-height:2;font-weight:700;}.cb{font-size:16px;margin-right:2px;}'
-  +'.in{padding-left:2em;}'
+  +'.ln{font-size:14px;font-weight:700;margin-left:14px;}.cb{font-size:17px;margin-right:3px;}'
+  +'.sec{display:flex;flex-direction:column;justify-content:space-between;}'
+  +'.hd{display:flex;align-items:center;margin:4px 0;}.hd .its{flex:1;margin-left:6px;font-size:14px;font-weight:700;}'
+  +'.row{display:flex;align-items:center;font-size:14px;font-weight:700;line-height:1.9;}.lb{flex:0 0 9.5em;}.its{flex:1;display:flex;justify-content:space-between;white-space:nowrap;}'
   +'.sep{border-top:1px solid #9bb394;margin:12px 0;}'
-  +'.rule{font-size:16px;font-weight:700;line-height:2.15;letter-spacing:1px;}'
+  +'.rule{font-size:16px;font-weight:700;line-height:1.8;letter-spacing:.5px;}'
   +'.rd{color:#E53935;}.ul{text-decoration:underline;}.sub{padding-left:2.5em;}'
-  +'.sigs{display:flex;justify-content:space-between;align-items:flex-end;margin-top:34px;height:90px;}'
+  +'.sigs{display:flex;justify-content:space-between;align-items:flex-end;height:64px;}'
   +'.sg{width:44%;border-top:1.5px solid #333;text-align:center;font-size:12px;font-weight:700;padding-top:6px;}'
   +'.stamp{font-family:"Ma Shan Zheng","Zhi Mang Xing",cursive;font-size:54px;color:#8B4B6B;transform:rotate(-8deg);letter-spacing:4px;line-height:1;margin:0 16px 8px 0;}'
   +'.btn{display:inline-block;margin:14px 6px 10px;padding:9px 30px;border:none;border-radius:8px;color:#fff;font-size:14px;cursor:pointer;}'
@@ -12485,21 +12495,21 @@ function showVisitForm(bookId){
   +'<div class="top"><div><div class="nm">'+esc(bk.ownerName)+'<small>#'+esc(bk.id)+'</small></div>'
   +'<div class="ct">📞 '+esc(bk.ownerPhone)+(bk.ownerAddr?' ｜ 📍 '+esc(bk.ownerAddr):'')+'</div>'
   +'<div class="dl">'+esc(dateLine)+'</div></div>'+logo+'</div>'
-  +'<div><span class="pill g">備品小調查</span><span class="ln" style="margin-left:24px;">• 寶貝飲食　類型：'+cbs(['乾飼料','濕食','鮮食','需泡水'])+'</span></div>'
-  +'<div class="ln">用品：'+cbs(['貓砂放置處','貓砂盆+鏟','貓砂機(使用說明/替換垃圾袋)','飼料','飼料機'])+'</div>'
-  +'<div class="ln in">'+cbs(['罐頭+湯匙+餐盤','洗碗處+洗潔精+洗碗布','飲水添加處','飲水機清洗步驟'])+'</div>'
-  +'<div class="ln">清潔：'+cbs(['掃拖用品','衛生紙','濕紙巾','垃圾桶','罐頭丟棄處'])+'</div>'
-  +'<div class="ln">垃圾：'+cbs(['大樓垃圾處理室'])+'　　　鑰匙安排：'+cbs(['管理室','保母','其他'])+'</div>'
-  +'<div><span class="pill g">健康與醫療</span></div>'
-  +'<div class="ln">是否有慢性疾病：'+cbs(['無','腎臟','肝臟','心臟','糖尿病','過敏','癲癇'])+'</div>'
-  +'<div class="ln">其他：＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿　'+cbs(['需多注意：＿＿＿＿＿＿＿'])+'</div>'
-  +'<div class="ln">是否需要餵藥/點藥：'+cbs(['不需要','口服','外用藥','點藥：(眼耳口)'])+'</div>'
-  +'<div class="ln">是否需添加保健品：'+cbs(['需要','不需要'])+'　　用藥&amp;保健品間隔/方式：＿＿＿＿＿＿＿＿</div>'
-  +'<div><span class="pill p">緊急狀況授權</span><span class="ln" style="margin-left:14px;">以下什麼情況下，需請保母立即送醫：</span></div>'
-  +'<div class="ln">'+cbs(['持續嘔吐','血便','呼吸急促','發燒','精神萎靡','意外受傷','都直接送醫','都先聯繫飼主'])+'</div>'
-  +'<div class="ln in">送醫選擇：'+cbs(['就近獸醫院','飼主指定醫院：＿＿＿＿＿＿＿＿'])+'</div>'
-  +'<div class="sep"></div>'
-  +'<div class="ln" style="font-size:15px;">是否同意貓窩裏使用毛孩肖像權，製作影片放社群分享　'+cbs(['同意毛孩上鏡','不同意'])+'</div>'
+  +'<div class="sec"><div class="hd"><span class="pill g">備品小調查</span><span class="ln">• 寶貝飲食　類型：</span>'+its(['乾飼料','濕食','鮮食','需泡水'])+'</div>'
+  +row('用品：',['貓砂放置處','貓砂盆+鏟','貓砂機(使用說明/替換垃圾袋)','飼料','飼料機'])
+  +row('',['罐頭+湯匙+餐盤','洗碗處+洗潔精+洗碗布','飲水添加處','飲水機清洗步驟'])
+  +row('清潔：',['掃拖用品','衛生紙','濕紙巾','垃圾桶','罐頭丟棄處'])
+  +row('垃圾：',['大樓垃圾處理室','*鑰匙安排：','管理室','保母','其他'])+'</div>'
+  +'<div class="sec"><div class="hd"><span class="pill g">健康與醫療</span></div>'
+  +row('是否有慢性疾病：',['無','腎臟','肝臟','心臟','糖尿病','過敏','癲癇'])
+  +row('其他：',['*＿＿＿＿＿＿＿＿＿＿＿＿＿＿','需多注意：＿＿＿＿＿＿＿＿'])
+  +row('是否需要餵藥/點藥：',['不需要','口服','外用藥','點藥：(眼耳口)'])
+  +row('是否需添加保健品：',['需要','不需要','*用藥&amp;保健品間隔/方式：＿＿＿＿＿＿'])+'</div>'
+  +'<div class="sec"><div class="hd"><span class="pill p">緊急狀況授權</span><span class="ln">以下什麼情況下，需請保母立即送醫：</span></div>'
+  +row('',['持續嘔吐','血便','呼吸急促','發燒','精神萎靡','意外受傷','都直接送醫','都先聯繫飼主'])
+  +row('送醫選擇：',['就近獸醫院','飼主指定醫院：＿＿＿＿＿＿＿＿'])+'</div>'
+  +'<div class="sec"><div class="sep"></div>'
+  +row('',['*是否同意貓窩裏使用毛孩肖像權，製作影片放社群分享','同意毛孩上鏡','不同意'])+'</div>'
   +'<div style="text-align:center;"><span class="pill b">照護服務與觀察回報說明</span></div>'
   +'<div class="rule">本服務為『<span class="rd">到府清潔/餵食/陪伴</span>』<span class="ul">無醫療</span>相關服務<br>'
   +'毛孩若具<span class="ul">攻擊性</span>，保母可<span class="ul">終止</span>服務並按實際服務結算費用<br>'

@@ -5996,6 +5996,8 @@ function showQuotePDF(bookId){
   var totalAmt=cal.total||0;
   var html='<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8">'
     +'<title>貓窩裏 報價單</title>'
+    +'<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap" rel="stylesheet">'
+    +'<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"><\/script>'
     +'<style>'
     +'*{box-sizing:border-box;margin:0;padding:0;}'
     +'body{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#f5f5f5;color:#333;}'
@@ -6022,10 +6024,13 @@ function showQuotePDF(bookId){
     +'.sigs{display:flex;gap:40px;margin-top:20px;}'
     +'.sig-box{flex:1;padding-top:7px;text-align:center;font-size:11.5px;color:#8B4B6B;}'
     +'.sig-space{height:46px;}'
+    +'.stamp-box{position:relative;}'
+    +'.stamp{position:absolute;right:18px;top:-6px;font-family:"Ma Shan Zheng","Zhi Mang Xing","Liu Jian Mao Cao",cursive;font-size:54px;color:#8B4B6B;transform:rotate(-8deg);letter-spacing:4px;line-height:1;opacity:.92;}'
     +'.footer-note{text-align:center;font-size:9.5px;color:#aaa;margin-top:16px;border-top:1px solid #eee;padding-top:7px;}'
     +'.print-btn{display:block;margin:14px auto 10px;padding:9px 36px;background:#8B4B6B;color:#fff;border:none;border-radius:8px;font-size:14px;cursor:pointer;}'
     +'</style></head><body>'
-    +'<button class="print-btn no-print" onclick="window.print()">🖨️ 列印 / 儲存PDF</button>'
+    +'<div class="no-print" style="text-align:center;"><button class="print-btn" style="display:inline-block;margin:14px 6px 10px;" onclick="window.print()">🖨️ 列印 / 儲存PDF</button>'
+    +'<button class="print-btn" id="dlImgBtn" style="display:inline-block;margin:14px 6px 10px;background:#2E7D32;" onclick="dlImg()">🖼️ 下載圖片（傳給客戶簽名）</button></div>'
     +'<div class="page">'
     +'<div class="header">'
     +'<div class="logo-area"><div class="logo-text">貓窩裏</div><div class="logo-line"></div><div class="logo-sub">寵物保母服務</div></div>'
@@ -6070,10 +6075,15 @@ function showQuotePDF(bookId){
     +'</div>'
     +'<div class="sigs">'
     +'<div class="sig-box"><div class="sig-space"></div>飼主簽名／日期</div>'
-    +'<div class="sig-box"><div class="sig-space"></div>保母（'+sitterDisplay+'）簽名／日期</div>'
+    +'<div class="sig-box stamp-box"><div class="sig-space"></div><span class="stamp">貓窩裏</span></div>'
     +'</div>'
     +'<div class="footer-note">貓窩裏寵物保母 · 此報價單由系統自動產生，如有疑問請聯絡我們</div>'
-    +'</div></body></html>';
+    +'</div>'
+    +'<script>function dlImg(){var b=document.getElementById("dlImgBtn");b.textContent="產生中...";b.disabled=true;'
+    +'(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){return html2canvas(document.querySelector(".page"),{scale:2,backgroundColor:"#ffffff",useCORS:true});})'
+    +'.then(function(c){c.toBlob(function(bl){var a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="貓窩裏報價單_"+document.title.replace(/\\s/g,"")+"_"+Date.now()+".png";document.body.appendChild(a);a.click();a.remove();b.textContent="🖼️ 下載圖片（傳給客戶簽名）";b.disabled=false;},"image/png");})'
+    +'.catch(function(e){alert("下載失敗："+e.message);b.textContent="🖼️ 下載圖片（傳給客戶簽名）";b.disabled=false;});}<\/script>'
+    +'</body></html>';
   var w=window.open('','_blank','width=870,height=1120');
   if(!w){alert('請允許彈出視窗以顯示報價單');return;}
   w.document.write(html);w.document.close();
@@ -12403,6 +12413,8 @@ function showQuotePDF(bookId){
   var totalAmt=cal.total||0;
   var html='<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8">'
     +'<title>貓窩裏 報價單</title>'
+    +'<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap" rel="stylesheet">'
+    +'<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"><\/script>'
     +'<style>'
     +'*{box-sizing:border-box;margin:0;padding:0;}'
     +'body{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#f5f5f5;color:#333;}'
@@ -12429,10 +12441,13 @@ function showQuotePDF(bookId){
     +'.sigs{display:flex;gap:40px;margin-top:20px;}'
     +'.sig-box{flex:1;padding-top:7px;text-align:center;font-size:11.5px;color:#8B4B6B;}'
     +'.sig-space{height:46px;}'
+    +'.stamp-box{position:relative;}'
+    +'.stamp{position:absolute;right:18px;top:-6px;font-family:"Ma Shan Zheng","Zhi Mang Xing","Liu Jian Mao Cao",cursive;font-size:54px;color:#8B4B6B;transform:rotate(-8deg);letter-spacing:4px;line-height:1;opacity:.92;}'
     +'.footer-note{text-align:center;font-size:9.5px;color:#aaa;margin-top:16px;border-top:1px solid #eee;padding-top:7px;}'
     +'.print-btn{display:block;margin:14px auto 10px;padding:9px 36px;background:#8B4B6B;color:#fff;border:none;border-radius:8px;font-size:14px;cursor:pointer;}'
     +'</style></head><body>'
-    +'<button class="print-btn no-print" onclick="window.print()">🖨️ 列印 / 儲存PDF</button>'
+    +'<div class="no-print" style="text-align:center;"><button class="print-btn" style="display:inline-block;margin:14px 6px 10px;" onclick="window.print()">🖨️ 列印 / 儲存PDF</button>'
+    +'<button class="print-btn" id="dlImgBtn" style="display:inline-block;margin:14px 6px 10px;background:#2E7D32;" onclick="dlImg()">🖼️ 下載圖片（傳給客戶簽名）</button></div>'
     +'<div class="page">'
     +'<div class="header">'
     +'<div class="logo-area"><div class="logo-text">貓窩裏</div><div class="logo-line"></div><div class="logo-sub">寵物保母服務</div></div>'
@@ -12477,10 +12492,15 @@ function showQuotePDF(bookId){
     +'</div>'
     +'<div class="sigs">'
     +'<div class="sig-box"><div class="sig-space"></div>飼主簽名／日期</div>'
-    +'<div class="sig-box"><div class="sig-space"></div>保母（'+sitterDisplay+'）簽名／日期</div>'
+    +'<div class="sig-box stamp-box"><div class="sig-space"></div><span class="stamp">貓窩裏</span></div>'
     +'</div>'
     +'<div class="footer-note">貓窩裏寵物保母 · 此報價單由系統自動產生，如有疑問請聯絡我們</div>'
-    +'</div></body></html>';
+    +'</div>'
+    +'<script>function dlImg(){var b=document.getElementById("dlImgBtn");b.textContent="產生中...";b.disabled=true;'
+    +'(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){return html2canvas(document.querySelector(".page"),{scale:2,backgroundColor:"#ffffff",useCORS:true});})'
+    +'.then(function(c){c.toBlob(function(bl){var a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="貓窩裏報價單_"+document.title.replace(/\\s/g,"")+"_"+Date.now()+".png";document.body.appendChild(a);a.click();a.remove();b.textContent="🖼️ 下載圖片（傳給客戶簽名）";b.disabled=false;},"image/png");})'
+    +'.catch(function(e){alert("下載失敗："+e.message);b.textContent="🖼️ 下載圖片（傳給客戶簽名）";b.disabled=false;});}<\/script>'
+    +'</body></html>';
   var w=window.open('','_blank','width=870,height=1120');
   if(!w){alert('請允許彈出視窗以顯示報價單');return;}
   w.document.write(html);w.document.close();

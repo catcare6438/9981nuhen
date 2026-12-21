@@ -1340,27 +1340,10 @@ function triggerPetPhotoUpload(petIdx, petName){
   inp.onchange=function(){
     var file=inp.files[0];
     if(!file)return;
-    var reader=new FileReader();
-    reader.onload=function(e){
-      var img=new Image();
-      img.onload=function(){
-        var canvas=document.createElement('canvas');
-        var size=240; canvas.width=canvas.height=size;
-        var ctx=canvas.getContext('2d');
-        ctx.beginPath();ctx.arc(size/2,size/2,size/2,0,Math.PI*2);ctx.clip();
-        var scale=Math.min(size/img.width,size/img.height);
-        var w=img.width*scale,h=img.height*scale;
-        ctx.drawImage(img,(size-w)/2,(size-h)/2,w,h);
-        var compressed=canvas.toDataURL('image/jpeg',0.8);
-        // Find current bookId from petDetailModal
-        var modal=document.getElementById('petDetailModal');
-        var bookId=modal?modal.dataset.bookId:null;
-        if(!bookId){alert('請重新開啟寵物資料');return;}
-        uploadPetProfilePhoto(parseInt(bookId),petIdx,compressed);
-      };
-      img.src=e.target.result;
-    };
-    reader.readAsDataURL(file);
+    var modal=document.getElementById('petDetailModal');
+    var bookId=modal?modal.dataset.bookId:null;
+    if(!bookId){alert('請重新開啟寵物資料');return;}
+    cropPhotoFile(file,function(d){uploadPetProfilePhoto(bookId,petIdx,d);});
   };
   inp.click();
 }
@@ -1511,31 +1494,19 @@ function triggerPetQFPhoto(idx){
 function handlePetQFFile(inp){
   var file=inp.files[0];
   if(!file)return;
-  var reader=new FileReader();
-  reader.onload=function(e){
-    var img=new Image();
-    img.onload=function(){
-      var canvas=document.createElement('canvas');
-      var size=240;canvas.width=canvas.height=size;
-      var ctx=canvas.getContext('2d');
-      ctx.beginPath();ctx.arc(size/2,size/2,size/2,0,Math.PI*2);ctx.clip();
-      var sc=Math.min(size/img.width,size/img.height);
-      ctx.drawImage(img,(size-img.width*sc)/2,(size-img.height*sc)/2,img.width*sc,img.height*sc);
-      var dataUrl=canvas.toDataURL('image/jpeg',0.8);
-      window._petQFPhotos[_petQFCurrentIdx]=dataUrl;
-      var avEl=document.getElementById('pqf-av-'+_petQFCurrentIdx);
-      if(avEl){
-        var ni=document.createElement('img');
-        ni.src=dataUrl;ni.id='pqf-av-'+_petQFCurrentIdx;
-        ni.title='點擊更換';
-        ni.style.cssText='width:70px;height:70px;border-radius:50%;object-fit:cover;border:3px solid var(--pk3);cursor:pointer;display:block;';
-        ni.onclick=(function(ci){return function(){triggerPetQFPhoto(ci);};}(_petQFCurrentIdx));
-        avEl.replaceWith(ni);
-      }
-    };
-    img.src=e.target.result;
-  };
-  reader.readAsDataURL(file);
+  var idx=_petQFCurrentIdx;
+  cropPhotoFile(file,function(dataUrl){
+    window._petQFPhotos[idx]=dataUrl;
+    var avEl=document.getElementById('pqf-av-'+idx);
+    if(avEl){
+      var ni=document.createElement('img');
+      ni.src=dataUrl;ni.id='pqf-av-'+idx;
+      ni.title='點擊更換';
+      ni.style.cssText='width:70px;height:70px;border-radius:50%;object-fit:cover;border:3px solid var(--pk3);cursor:pointer;display:block;';
+      ni.onclick=function(){triggerPetQFPhoto(idx);};
+      avEl.replaceWith(ni);
+    }
+  });
 }
 async function savePetQuickFill(){
   var bookId=window._petQFBookId;
@@ -7032,27 +7003,74 @@ function triggerPetPhotoUpload(bookId, petIdx){
   inp.click();
 }
 
+function cropPhotoFile(file,cb){
+  var rd=new FileReader();
+  rd.onload=function(ev){
+    var img=new Image();
+    img.onload=function(){
+      var old=document.getElementById('photoCropModal'); if(old) old.remove();
+      var V=300, OUT=400;
+      var ov=document.createElement('div');
+      ov.id='photoCropModal';
+      ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;';
+      ov.innerHTML='<div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:360px;text-align:center;box-shadow:0 8px 40px rgba(0,0,0,.3);">'
+        +'<div style="font-weight:900;color:#8B4B6B;margin-bottom:4px;">✂️ 裁切寵物照片</div>'
+        +'<div style="font-size:.76rem;color:#888;margin-bottom:10px;">拖曳照片移動位置，滑桿調整大小</div>'
+        +'<canvas id="cropCv" width="'+V+'" height="'+V+'" style="width:'+V+'px;height:'+V+'px;max-width:100%;border-radius:12px;touch-action:none;cursor:grab;background:#eee;"></canvas>'
+        +'<div style="display:flex;align-items:center;gap:8px;margin:10px 4px 4px;font-size:.8rem;">🔍<input id="cropZoom" type="range" min="1" max="400" value="100" step="1" style="flex:1;"><span id="cropZv" style="width:42px;text-align:right;">100%</span></div>'
+        +'<div style="display:flex;gap:8px;margin-top:10px;"><button id="cropCancel" style="flex:1;padding:10px;border:none;border-radius:10px;background:#eee;cursor:pointer;">取消</button>'
+        +'<button id="cropOk" style="flex:1;padding:10px;border:none;border-radius:10px;background:#8B4B6B;color:#fff;font-weight:800;cursor:pointer;">✅ 確定裁切</button></div></div>';
+      document.body.appendChild(ov);
+      var cv=document.getElementById('cropCv'), ctx=cv.getContext('2d');
+      var base=Math.max(V/img.width,V/img.height); // 填滿裁切框
+      var zoom=1, ox=0, oy=0;
+      function clamp(){
+        var w=img.width*base*zoom,h=img.height*base*zoom;
+        ox=Math.min(Math.max(ox,Math.min(0,V-w)-(w<V?0:0)),Math.max(0,V-w));
+        oy=Math.min(Math.max(oy,Math.min(0,V-h)),Math.max(0,V-h));
+      }
+      function draw(){
+        var w=img.width*base*zoom,h=img.height*base*zoom;
+        ctx.fillStyle='#fff';ctx.fillRect(0,0,V,V);
+        ctx.drawImage(img,ox,oy,w,h);
+        ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(V/3,0);ctx.lineTo(V/3,V);ctx.moveTo(2*V/3,0);ctx.lineTo(2*V/3,V);ctx.moveTo(0,V/3);ctx.lineTo(V,V/3);ctx.moveTo(0,2*V/3);ctx.lineTo(V,2*V/3);ctx.stroke();
+      }
+      function center(){var w=img.width*base*zoom,h=img.height*base*zoom;ox=(V-w)/2;oy=(V-h)/2;}
+      center();draw();
+      var drag=null;
+      cv.onpointerdown=function(e){drag={x:e.clientX,y:e.clientY,ox:ox,oy:oy};cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';};
+      cv.onpointermove=function(e){if(!drag)return;var r=cv.getBoundingClientRect(),k=V/r.width;ox=drag.ox+(e.clientX-drag.x)*k;oy=drag.oy+(e.clientY-drag.y)*k;clamp();draw();};
+      cv.onpointerup=cv.onpointercancel=function(){drag=null;cv.style.cursor='grab';};
+      function setZoom(z){
+        var cx=V/2,cy=V/2,old=zoom;zoom=z;
+        ox=cx-(cx-ox)*(zoom/old);oy=cy-(cy-oy)*(zoom/old);
+        clamp();draw();
+        document.getElementById('cropZv').textContent=Math.round(zoom*100)+'%';
+      }
+      document.getElementById('cropZoom').oninput=function(){setZoom(this.value/100);};
+      cv.onwheel=function(e){e.preventDefault();var z=Math.min(4,Math.max(.01,zoom*(e.deltaY<0?1.08:.93)));document.getElementById('cropZoom').value=Math.round(z*100);setZoom(z);};
+      document.getElementById('cropCancel').onclick=function(){ov.remove();};
+      document.getElementById('cropOk').onclick=function(){
+        var oc=document.createElement('canvas');oc.width=oc.height=OUT;
+        var o=oc.getContext('2d');o.fillStyle='#fff';o.fillRect(0,0,OUT,OUT);
+        var k=OUT/V;o.drawImage(img,ox*k,oy*k,img.width*base*zoom*k,img.height*base*zoom*k);
+        var d=oc.toDataURL('image/jpeg',0.85);
+        ov.remove();cb(d);
+      };
+    };
+    img.src=ev.target.result;
+  };
+  rd.readAsDataURL(file);
+}
+
 function handlePetPhotoFile(inp){
   var file=inp.files[0];
   if(!file)return;
   var bookId=window._uploadBookId;
   var petIdx=window._uploadPetIdx||0;
   if(!bookId){alert('找不到訂單，請重新開啟寵物資料');return;}
-  var reader=new FileReader();
-  reader.onload=function(e){
-    var img=new Image();
-    img.onload=function(){
-      var canvas=document.createElement('canvas');
-      var sz=300; canvas.width=canvas.height=sz;
-      var ctx=canvas.getContext('2d');
-      ctx.beginPath();ctx.arc(sz/2,sz/2,sz/2,0,Math.PI*2);ctx.clip();
-      var sc=Math.min(sz/img.width,sz/img.height);
-      ctx.drawImage(img,(sz-img.width*sc)/2,(sz-img.height*sc)/2,img.width*sc,img.height*sc);
-      uploadPetProfilePhoto(bookId,petIdx,canvas.toDataURL('image/jpeg',0.85));
-    };
-    img.src=e.target.result;
-  };
-  reader.readAsDataURL(file);
+  cropPhotoFile(file,function(d){uploadPetProfilePhoto(bookId,petIdx,d);});
 }
 
 async function uploadPetProfilePhoto(bookId,petIdx,dataUrl){
@@ -8660,27 +8678,10 @@ function triggerPetPhotoUpload(petIdx, petName){
   inp.onchange=function(){
     var file=inp.files[0];
     if(!file)return;
-    var reader=new FileReader();
-    reader.onload=function(e){
-      var img=new Image();
-      img.onload=function(){
-        var canvas=document.createElement('canvas');
-        var size=240; canvas.width=canvas.height=size;
-        var ctx=canvas.getContext('2d');
-        ctx.beginPath();ctx.arc(size/2,size/2,size/2,0,Math.PI*2);ctx.clip();
-        var scale=Math.min(size/img.width,size/img.height);
-        var w=img.width*scale,h=img.height*scale;
-        ctx.drawImage(img,(size-w)/2,(size-h)/2,w,h);
-        var compressed=canvas.toDataURL('image/jpeg',0.8);
-        // Find current bookId from petDetailModal
-        var modal=document.getElementById('petDetailModal');
-        var bookId=modal?modal.dataset.bookId:null;
-        if(!bookId){alert('請重新開啟寵物資料');return;}
-        uploadPetProfilePhoto(parseInt(bookId),petIdx,compressed);
-      };
-      img.src=e.target.result;
-    };
-    reader.readAsDataURL(file);
+    var modal=document.getElementById('petDetailModal');
+    var bookId=modal?modal.dataset.bookId:null;
+    if(!bookId){alert('請重新開啟寵物資料');return;}
+    cropPhotoFile(file,function(d){uploadPetProfilePhoto(bookId,petIdx,d);});
   };
   inp.click();
 }
@@ -13570,27 +13571,74 @@ function triggerPetPhotoUpload(bookId, petIdx){
   inp.click();
 }
 
+function cropPhotoFile(file,cb){
+  var rd=new FileReader();
+  rd.onload=function(ev){
+    var img=new Image();
+    img.onload=function(){
+      var old=document.getElementById('photoCropModal'); if(old) old.remove();
+      var V=300, OUT=400;
+      var ov=document.createElement('div');
+      ov.id='photoCropModal';
+      ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;';
+      ov.innerHTML='<div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:360px;text-align:center;box-shadow:0 8px 40px rgba(0,0,0,.3);">'
+        +'<div style="font-weight:900;color:#8B4B6B;margin-bottom:4px;">✂️ 裁切寵物照片</div>'
+        +'<div style="font-size:.76rem;color:#888;margin-bottom:10px;">拖曳照片移動位置，滑桿調整大小</div>'
+        +'<canvas id="cropCv" width="'+V+'" height="'+V+'" style="width:'+V+'px;height:'+V+'px;max-width:100%;border-radius:12px;touch-action:none;cursor:grab;background:#eee;"></canvas>'
+        +'<div style="display:flex;align-items:center;gap:8px;margin:10px 4px 4px;font-size:.8rem;">🔍<input id="cropZoom" type="range" min="1" max="400" value="100" step="1" style="flex:1;"><span id="cropZv" style="width:42px;text-align:right;">100%</span></div>'
+        +'<div style="display:flex;gap:8px;margin-top:10px;"><button id="cropCancel" style="flex:1;padding:10px;border:none;border-radius:10px;background:#eee;cursor:pointer;">取消</button>'
+        +'<button id="cropOk" style="flex:1;padding:10px;border:none;border-radius:10px;background:#8B4B6B;color:#fff;font-weight:800;cursor:pointer;">✅ 確定裁切</button></div></div>';
+      document.body.appendChild(ov);
+      var cv=document.getElementById('cropCv'), ctx=cv.getContext('2d');
+      var base=Math.max(V/img.width,V/img.height); // 填滿裁切框
+      var zoom=1, ox=0, oy=0;
+      function clamp(){
+        var w=img.width*base*zoom,h=img.height*base*zoom;
+        ox=Math.min(Math.max(ox,Math.min(0,V-w)-(w<V?0:0)),Math.max(0,V-w));
+        oy=Math.min(Math.max(oy,Math.min(0,V-h)),Math.max(0,V-h));
+      }
+      function draw(){
+        var w=img.width*base*zoom,h=img.height*base*zoom;
+        ctx.fillStyle='#fff';ctx.fillRect(0,0,V,V);
+        ctx.drawImage(img,ox,oy,w,h);
+        ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(V/3,0);ctx.lineTo(V/3,V);ctx.moveTo(2*V/3,0);ctx.lineTo(2*V/3,V);ctx.moveTo(0,V/3);ctx.lineTo(V,V/3);ctx.moveTo(0,2*V/3);ctx.lineTo(V,2*V/3);ctx.stroke();
+      }
+      function center(){var w=img.width*base*zoom,h=img.height*base*zoom;ox=(V-w)/2;oy=(V-h)/2;}
+      center();draw();
+      var drag=null;
+      cv.onpointerdown=function(e){drag={x:e.clientX,y:e.clientY,ox:ox,oy:oy};cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';};
+      cv.onpointermove=function(e){if(!drag)return;var r=cv.getBoundingClientRect(),k=V/r.width;ox=drag.ox+(e.clientX-drag.x)*k;oy=drag.oy+(e.clientY-drag.y)*k;clamp();draw();};
+      cv.onpointerup=cv.onpointercancel=function(){drag=null;cv.style.cursor='grab';};
+      function setZoom(z){
+        var cx=V/2,cy=V/2,old=zoom;zoom=z;
+        ox=cx-(cx-ox)*(zoom/old);oy=cy-(cy-oy)*(zoom/old);
+        clamp();draw();
+        document.getElementById('cropZv').textContent=Math.round(zoom*100)+'%';
+      }
+      document.getElementById('cropZoom').oninput=function(){setZoom(this.value/100);};
+      cv.onwheel=function(e){e.preventDefault();var z=Math.min(4,Math.max(.01,zoom*(e.deltaY<0?1.08:.93)));document.getElementById('cropZoom').value=Math.round(z*100);setZoom(z);};
+      document.getElementById('cropCancel').onclick=function(){ov.remove();};
+      document.getElementById('cropOk').onclick=function(){
+        var oc=document.createElement('canvas');oc.width=oc.height=OUT;
+        var o=oc.getContext('2d');o.fillStyle='#fff';o.fillRect(0,0,OUT,OUT);
+        var k=OUT/V;o.drawImage(img,ox*k,oy*k,img.width*base*zoom*k,img.height*base*zoom*k);
+        var d=oc.toDataURL('image/jpeg',0.85);
+        ov.remove();cb(d);
+      };
+    };
+    img.src=ev.target.result;
+  };
+  rd.readAsDataURL(file);
+}
+
 function handlePetPhotoFile(inp){
   var file=inp.files[0];
   if(!file)return;
   var bookId=window._uploadBookId;
   var petIdx=window._uploadPetIdx||0;
   if(!bookId){alert('找不到訂單，請重新開啟寵物資料');return;}
-  var reader=new FileReader();
-  reader.onload=function(e){
-    var img=new Image();
-    img.onload=function(){
-      var canvas=document.createElement('canvas');
-      var sz=300; canvas.width=canvas.height=sz;
-      var ctx=canvas.getContext('2d');
-      ctx.beginPath();ctx.arc(sz/2,sz/2,sz/2,0,Math.PI*2);ctx.clip();
-      var sc=Math.min(sz/img.width,sz/img.height);
-      ctx.drawImage(img,(sz-img.width*sc)/2,(sz-img.height*sc)/2,img.width*sc,img.height*sc);
-      uploadPetProfilePhoto(bookId,petIdx,canvas.toDataURL('image/jpeg',0.85));
-    };
-    img.src=e.target.result;
-  };
-  reader.readAsDataURL(file);
+  cropPhotoFile(file,function(d){uploadPetProfilePhoto(bookId,petIdx,d);});
 }
 
 async function uploadPetProfilePhoto(bookId,petIdx,dataUrl){

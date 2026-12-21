@@ -5937,18 +5937,26 @@ function showVisitForm(bookId){
   if(!slotKeys.length){(bk.bookingDates||[]).forEach(function(d){(d.slots||[]).forEach(function(s){if(slotKeys.indexOf(s)<0)slotKeys.push(s);});});}
   var slotStr=slotKeys.map(function(k){return SLOT_NAME[k]||k;}).join('、');
   var dateLine='到府日期：'+dateStr+(slotStr?'（'+slotStr+'）':'')+' 共'+dayCount+'日';
+  var CFG0={fs:14,rfs:16,lh:1.9,lbw:9.5,pt:11,px:13,pb:9,logoh:92,stamp:54};
+  var CFG=Object.assign({},CFG0);
+  try{Object.assign(CFG,JSON.parse(localStorage.getItem('vfcfg')||'{}'));}catch(e){}
+  var CTRL=[['fs','字體大小(表單)',10,20,0.5],['rfs','說明文字大小',12,22,0.5],['lh','行距',1.2,3,0.05],['lbw','項目欄寬(字)',6,12,0.5],['pt','上邊距mm',4,25,1],['px','左右邊距mm',5,25,1],['pb','下邊距mm',4,25,1],['logoh','Logo高度',40,160,2],['stamp','簽名大小',30,90,2]];
+  var panel='<div class="no-print" style="max-width:210mm;margin:0 auto 10px;background:#fff;border:1.5px solid #E1BEE7;border-radius:10px;padding:10px 14px;"><div style="font-weight:900;color:#8B4B6B;font-size:13px;margin-bottom:6px;">⚙️ 版面調整（即時預覽）</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px 18px;font-size:12px;">'
+    +CTRL.map(function(c){return '<label>'+c[1]+'：<b id="v-'+c[0]+'">'+CFG[c[0]]+'</b><br><input type="range" data-k="'+c[0]+'" min="'+c[2]+'" max="'+c[3]+'" step="'+c[4]+'" value="'+CFG[c[0]]+'" style="width:100%" oninput="setV(this)"></label>';}).join('')
+    +'</div><div style="margin-top:8px;"><button onclick="saveCfg()" style="padding:5px 14px;background:#8B4B6B;color:#fff;border:none;border-radius:6px;cursor:pointer;">💾 儲存為預設</button> <button onclick="resetCfg()" style="padding:5px 14px;background:#eee;border:none;border-radius:6px;cursor:pointer;">↺ 重設</button> <span id="cfgMsg" style="font-size:12px;color:#2E7D32;"></span></div></div>';
+  var rootCss=':root{'+Object.keys(CFG).map(function(k){var u={pt:'mm',px:'mm',pb:'mm',logoh:'px',stamp:'px',fs:'px',rfs:'px',lbw:'em',lh:''}[k];return '--'+k+':'+CFG[k]+u;}).join(';')+'}';
   var B='<span class="cb">□</span>';
   function one(x){return x.charAt(0)==='*'?'<span>'+x.slice(1)+'</span>':'<span>'+B+x+'</span>';}
   function its(a){return '<span class="its">'+a.map(one).join('')+'</span>';}
   function row(lb,a){return '<div class="row"><span class="lb">'+lb+'</span>'+its(a)+'</div>';}
-  var logo=(typeof CH_LOGO_B64!=='undefined'&&CH_LOGO_B64)?'<img src="'+CH_LOGO_B64+'" style="height:92px;max-width:200px;object-fit:contain;">':'<div style="font-size:30px;font-weight:900;color:#8B6B4B;">貓窩裏</div>';
+  var logo=(typeof CH_LOGO_B64!=='undefined'&&CH_LOGO_B64)?'<img src="'+CH_LOGO_B64+'" style="height:var(--logoh);max-width:260px;object-fit:contain;">':'<div style="font-size:30px;font-weight:900;color:#8B6B4B;">貓窩裏</div>';
   var html='<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8"><title>家訪表</title>'
   +'<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">'
   +'<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"><\/script>'
-  +'<style>'
+  +'<style>'+rootCss
   +'*{box-sizing:border-box;margin:0;padding:0;}body{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#f5f5f5;color:#222;}'
   +'@page{size:A4;margin:0;}@media print{.no-print{display:none!important;}body{background:#fff;}.page{box-shadow:none;margin:0;}}'
-  +'.page{width:210mm;height:297mm;padding:11mm 13mm 9mm;margin:0 auto;background:#fff;box-shadow:0 2px 16px rgba(0,0,0,.12);position:relative;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;}'
+  +'.page{width:210mm;height:297mm;padding:var(--pt) var(--px) var(--pb);margin:0 auto;background:#fff;box-shadow:0 2px 16px rgba(0,0,0,.12);position:relative;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;}'
   +'.page>.rule,.page>.sub{text-align:justify;}'
   +'.top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}'
   +'.nm{font-size:26px;font-weight:900;color:#4a3a3a;}.nm small{font-size:15px;color:#bbb;font-weight:400;margin-left:8px;}'
@@ -5956,20 +5964,21 @@ function showVisitForm(bookId){
   +'.dl{font-size:15px;font-weight:700;margin-top:6px;}'
   +'.pill{display:inline-block;padding:6px 26px;border-radius:22px;font-size:13px;font-weight:900;color:#333;margin:12px 0 8px;}'
   +'.g{background:#D3E0CD;}.p{background:#F3DEDE;}.b{background:#EBDFDA;}'
-  +'.ln{font-size:14px;font-weight:700;margin-left:14px;}.cb{font-size:17px;margin-right:3px;}'
+  +'.ln{font-size:var(--fs);font-weight:700;margin-left:14px;}.cb{font-size:17px;margin-right:3px;}'
   +'.sec{display:flex;flex-direction:column;justify-content:space-between;}'
-  +'.hd{display:flex;align-items:center;margin:4px 0;}.hd .its{flex:1;margin-left:6px;font-size:14px;font-weight:700;}'
-  +'.row{display:flex;align-items:center;font-size:14px;font-weight:700;line-height:1.9;}.lb{flex:0 0 9.5em;}.its{flex:1;display:flex;justify-content:space-between;white-space:nowrap;}'
+  +'.hd{display:flex;align-items:center;margin:4px 0;}.hd .its{flex:1;margin-left:6px;font-size:var(--fs);font-weight:700;}'
+  +'.row{display:flex;align-items:center;font-size:var(--fs);font-weight:700;line-height:var(--lh);}.lb{flex:0 0 var(--lbw);}.its{flex:1;display:flex;justify-content:space-between;white-space:nowrap;}'
   +'.sep{border-top:1px solid #9bb394;margin:12px 0;}'
-  +'.rule{font-size:16px;font-weight:700;line-height:1.8;letter-spacing:.5px;}'
+  +'.rule{font-size:var(--rfs);font-weight:700;line-height:calc(var(--lh) - .1);letter-spacing:.5px;}'
   +'.rd{color:#E53935;}.ul{text-decoration:underline;}.sub{padding-left:2.5em;}'
   +'.sigs{display:flex;justify-content:space-between;align-items:flex-end;height:64px;}'
   +'.sg{width:44%;border-top:1.5px solid #333;text-align:center;font-size:12px;font-weight:700;padding-top:6px;}'
-  +'.stamp{font-family:"Ma Shan Zheng","Zhi Mang Xing",cursive;font-size:54px;color:#8B4B6B;transform:rotate(-8deg);letter-spacing:4px;line-height:1;margin:0 16px 8px 0;}'
+  +'.stamp{font-family:"Ma Shan Zheng","Zhi Mang Xing",cursive;font-size:var(--stamp);color:#8B4B6B;transform:rotate(-8deg);letter-spacing:4px;line-height:1;margin:0 16px 8px 0;}'
   +'.btn{display:inline-block;margin:14px 6px 10px;padding:9px 30px;border:none;border-radius:8px;color:#fff;font-size:14px;cursor:pointer;}'
   +'</style></head><body>'
   +'<div class="no-print" style="text-align:center;"><button class="btn" style="background:#8B4B6B;" onclick="window.print()">🖨️ 列印 / 儲存PDF</button>'
   +'<button class="btn" id="dlImgBtn" style="background:#2E7D32;" onclick="dlImg()">🖼️ 下載圖片（傳給客戶填寫）</button></div>'
+  +panel
   +'<div class="page">'
   +'<div class="top"><div><div class="nm">'+esc(bk.ownerName)+'<small>#'+esc(bk.id)+'</small></div>'
   +'<div class="ct">📞 '+esc(bk.ownerPhone)+(bk.ownerAddr?' ｜ 📍 '+esc(bk.ownerAddr):'')+'</div>'
@@ -6001,7 +6010,11 @@ function showVisitForm(bookId){
   +'<div class="rule" style="padding-left:1em;">• 飼主簽名後合約即生效，若有任何問題以此問卷為主</div>'
   +'<div class="sigs"><div class="sg">飼主簽名</div><div class="stamp">貓窩裏</div></div>'
   +'</div>'
-  +'<script>function dlImg(){var b=document.getElementById("dlImgBtn");var o=b.textContent;b.textContent="產生中...";b.disabled=true;'
+  +'<script>var U={pt:"mm",px:"mm",pb:"mm",logoh:"px",stamp:"px",fs:"px",rfs:"px",lbw:"em",lh:""};var D='+JSON.stringify(CFG0)+';'
+  +'function setV(i){var k=i.dataset.k;document.documentElement.style.setProperty("--"+k,i.value+U[k]);document.getElementById("v-"+k).textContent=i.value;}'
+  +'function saveCfg(){var c={};document.querySelectorAll("input[data-k]").forEach(function(i){c[i.dataset.k]=Number(i.value);});try{window.opener.localStorage.setItem("vfcfg",JSON.stringify(c));document.getElementById("cfgMsg").textContent="✅ 已儲存，之後開啟都會套用";}catch(e){document.getElementById("cfgMsg").textContent="儲存失敗："+e.message;}}'
+  +'function resetCfg(){document.querySelectorAll("input[data-k]").forEach(function(i){i.value=D[i.dataset.k];setV(i);});try{window.opener.localStorage.removeItem("vfcfg");}catch(e){}}'
+  +'function dlImg(){var b=document.getElementById("dlImgBtn");var o=b.textContent;b.textContent="產生中...";b.disabled=true;'
   +'(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){return html2canvas(document.querySelector(".page"),{scale:2,backgroundColor:"#ffffff",useCORS:true});})'
   +'.then(function(c){c.toBlob(function(bl){var a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="貓窩裏家訪表_"+Date.now()+".png";document.body.appendChild(a);a.click();a.remove();b.textContent=o;b.disabled=false;},"image/png");})'
   +'.catch(function(e){alert("下載失敗："+e.message);b.textContent=o;b.disabled=false;});}<\/script>'
@@ -12458,18 +12471,26 @@ function showVisitForm(bookId){
   if(!slotKeys.length){(bk.bookingDates||[]).forEach(function(d){(d.slots||[]).forEach(function(s){if(slotKeys.indexOf(s)<0)slotKeys.push(s);});});}
   var slotStr=slotKeys.map(function(k){return SLOT_NAME[k]||k;}).join('、');
   var dateLine='到府日期：'+dateStr+(slotStr?'（'+slotStr+'）':'')+' 共'+dayCount+'日';
+  var CFG0={fs:14,rfs:16,lh:1.9,lbw:9.5,pt:11,px:13,pb:9,logoh:92,stamp:54};
+  var CFG=Object.assign({},CFG0);
+  try{Object.assign(CFG,JSON.parse(localStorage.getItem('vfcfg')||'{}'));}catch(e){}
+  var CTRL=[['fs','字體大小(表單)',10,20,0.5],['rfs','說明文字大小',12,22,0.5],['lh','行距',1.2,3,0.05],['lbw','項目欄寬(字)',6,12,0.5],['pt','上邊距mm',4,25,1],['px','左右邊距mm',5,25,1],['pb','下邊距mm',4,25,1],['logoh','Logo高度',40,160,2],['stamp','簽名大小',30,90,2]];
+  var panel='<div class="no-print" style="max-width:210mm;margin:0 auto 10px;background:#fff;border:1.5px solid #E1BEE7;border-radius:10px;padding:10px 14px;"><div style="font-weight:900;color:#8B4B6B;font-size:13px;margin-bottom:6px;">⚙️ 版面調整（即時預覽）</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px 18px;font-size:12px;">'
+    +CTRL.map(function(c){return '<label>'+c[1]+'：<b id="v-'+c[0]+'">'+CFG[c[0]]+'</b><br><input type="range" data-k="'+c[0]+'" min="'+c[2]+'" max="'+c[3]+'" step="'+c[4]+'" value="'+CFG[c[0]]+'" style="width:100%" oninput="setV(this)"></label>';}).join('')
+    +'</div><div style="margin-top:8px;"><button onclick="saveCfg()" style="padding:5px 14px;background:#8B4B6B;color:#fff;border:none;border-radius:6px;cursor:pointer;">💾 儲存為預設</button> <button onclick="resetCfg()" style="padding:5px 14px;background:#eee;border:none;border-radius:6px;cursor:pointer;">↺ 重設</button> <span id="cfgMsg" style="font-size:12px;color:#2E7D32;"></span></div></div>';
+  var rootCss=':root{'+Object.keys(CFG).map(function(k){var u={pt:'mm',px:'mm',pb:'mm',logoh:'px',stamp:'px',fs:'px',rfs:'px',lbw:'em',lh:''}[k];return '--'+k+':'+CFG[k]+u;}).join(';')+'}';
   var B='<span class="cb">□</span>';
   function one(x){return x.charAt(0)==='*'?'<span>'+x.slice(1)+'</span>':'<span>'+B+x+'</span>';}
   function its(a){return '<span class="its">'+a.map(one).join('')+'</span>';}
   function row(lb,a){return '<div class="row"><span class="lb">'+lb+'</span>'+its(a)+'</div>';}
-  var logo=(typeof CH_LOGO_B64!=='undefined'&&CH_LOGO_B64)?'<img src="'+CH_LOGO_B64+'" style="height:92px;max-width:200px;object-fit:contain;">':'<div style="font-size:30px;font-weight:900;color:#8B6B4B;">貓窩裏</div>';
+  var logo=(typeof CH_LOGO_B64!=='undefined'&&CH_LOGO_B64)?'<img src="'+CH_LOGO_B64+'" style="height:var(--logoh);max-width:260px;object-fit:contain;">':'<div style="font-size:30px;font-weight:900;color:#8B6B4B;">貓窩裏</div>';
   var html='<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8"><title>家訪表</title>'
   +'<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">'
   +'<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"><\/script>'
-  +'<style>'
+  +'<style>'+rootCss
   +'*{box-sizing:border-box;margin:0;padding:0;}body{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#f5f5f5;color:#222;}'
   +'@page{size:A4;margin:0;}@media print{.no-print{display:none!important;}body{background:#fff;}.page{box-shadow:none;margin:0;}}'
-  +'.page{width:210mm;height:297mm;padding:11mm 13mm 9mm;margin:0 auto;background:#fff;box-shadow:0 2px 16px rgba(0,0,0,.12);position:relative;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;}'
+  +'.page{width:210mm;height:297mm;padding:var(--pt) var(--px) var(--pb);margin:0 auto;background:#fff;box-shadow:0 2px 16px rgba(0,0,0,.12);position:relative;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;}'
   +'.page>.rule,.page>.sub{text-align:justify;}'
   +'.top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}'
   +'.nm{font-size:26px;font-weight:900;color:#4a3a3a;}.nm small{font-size:15px;color:#bbb;font-weight:400;margin-left:8px;}'
@@ -12477,20 +12498,21 @@ function showVisitForm(bookId){
   +'.dl{font-size:15px;font-weight:700;margin-top:6px;}'
   +'.pill{display:inline-block;padding:6px 26px;border-radius:22px;font-size:13px;font-weight:900;color:#333;margin:12px 0 8px;}'
   +'.g{background:#D3E0CD;}.p{background:#F3DEDE;}.b{background:#EBDFDA;}'
-  +'.ln{font-size:14px;font-weight:700;margin-left:14px;}.cb{font-size:17px;margin-right:3px;}'
+  +'.ln{font-size:var(--fs);font-weight:700;margin-left:14px;}.cb{font-size:17px;margin-right:3px;}'
   +'.sec{display:flex;flex-direction:column;justify-content:space-between;}'
-  +'.hd{display:flex;align-items:center;margin:4px 0;}.hd .its{flex:1;margin-left:6px;font-size:14px;font-weight:700;}'
-  +'.row{display:flex;align-items:center;font-size:14px;font-weight:700;line-height:1.9;}.lb{flex:0 0 9.5em;}.its{flex:1;display:flex;justify-content:space-between;white-space:nowrap;}'
+  +'.hd{display:flex;align-items:center;margin:4px 0;}.hd .its{flex:1;margin-left:6px;font-size:var(--fs);font-weight:700;}'
+  +'.row{display:flex;align-items:center;font-size:var(--fs);font-weight:700;line-height:var(--lh);}.lb{flex:0 0 var(--lbw);}.its{flex:1;display:flex;justify-content:space-between;white-space:nowrap;}'
   +'.sep{border-top:1px solid #9bb394;margin:12px 0;}'
-  +'.rule{font-size:16px;font-weight:700;line-height:1.8;letter-spacing:.5px;}'
+  +'.rule{font-size:var(--rfs);font-weight:700;line-height:calc(var(--lh) - .1);letter-spacing:.5px;}'
   +'.rd{color:#E53935;}.ul{text-decoration:underline;}.sub{padding-left:2.5em;}'
   +'.sigs{display:flex;justify-content:space-between;align-items:flex-end;height:64px;}'
   +'.sg{width:44%;border-top:1.5px solid #333;text-align:center;font-size:12px;font-weight:700;padding-top:6px;}'
-  +'.stamp{font-family:"Ma Shan Zheng","Zhi Mang Xing",cursive;font-size:54px;color:#8B4B6B;transform:rotate(-8deg);letter-spacing:4px;line-height:1;margin:0 16px 8px 0;}'
+  +'.stamp{font-family:"Ma Shan Zheng","Zhi Mang Xing",cursive;font-size:var(--stamp);color:#8B4B6B;transform:rotate(-8deg);letter-spacing:4px;line-height:1;margin:0 16px 8px 0;}'
   +'.btn{display:inline-block;margin:14px 6px 10px;padding:9px 30px;border:none;border-radius:8px;color:#fff;font-size:14px;cursor:pointer;}'
   +'</style></head><body>'
   +'<div class="no-print" style="text-align:center;"><button class="btn" style="background:#8B4B6B;" onclick="window.print()">🖨️ 列印 / 儲存PDF</button>'
   +'<button class="btn" id="dlImgBtn" style="background:#2E7D32;" onclick="dlImg()">🖼️ 下載圖片（傳給客戶填寫）</button></div>'
+  +panel
   +'<div class="page">'
   +'<div class="top"><div><div class="nm">'+esc(bk.ownerName)+'<small>#'+esc(bk.id)+'</small></div>'
   +'<div class="ct">📞 '+esc(bk.ownerPhone)+(bk.ownerAddr?' ｜ 📍 '+esc(bk.ownerAddr):'')+'</div>'
@@ -12522,7 +12544,11 @@ function showVisitForm(bookId){
   +'<div class="rule" style="padding-left:1em;">• 飼主簽名後合約即生效，若有任何問題以此問卷為主</div>'
   +'<div class="sigs"><div class="sg">飼主簽名</div><div class="stamp">貓窩裏</div></div>'
   +'</div>'
-  +'<script>function dlImg(){var b=document.getElementById("dlImgBtn");var o=b.textContent;b.textContent="產生中...";b.disabled=true;'
+  +'<script>var U={pt:"mm",px:"mm",pb:"mm",logoh:"px",stamp:"px",fs:"px",rfs:"px",lbw:"em",lh:""};var D='+JSON.stringify(CFG0)+';'
+  +'function setV(i){var k=i.dataset.k;document.documentElement.style.setProperty("--"+k,i.value+U[k]);document.getElementById("v-"+k).textContent=i.value;}'
+  +'function saveCfg(){var c={};document.querySelectorAll("input[data-k]").forEach(function(i){c[i.dataset.k]=Number(i.value);});try{window.opener.localStorage.setItem("vfcfg",JSON.stringify(c));document.getElementById("cfgMsg").textContent="✅ 已儲存，之後開啟都會套用";}catch(e){document.getElementById("cfgMsg").textContent="儲存失敗："+e.message;}}'
+  +'function resetCfg(){document.querySelectorAll("input[data-k]").forEach(function(i){i.value=D[i.dataset.k];setV(i);});try{window.opener.localStorage.removeItem("vfcfg");}catch(e){}}'
+  +'function dlImg(){var b=document.getElementById("dlImgBtn");var o=b.textContent;b.textContent="產生中...";b.disabled=true;'
   +'(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){return html2canvas(document.querySelector(".page"),{scale:2,backgroundColor:"#ffffff",useCORS:true});})'
   +'.then(function(c){c.toBlob(function(bl){var a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="貓窩裏家訪表_"+Date.now()+".png";document.body.appendChild(a);a.click();a.remove();b.textContent=o;b.disabled=false;},"image/png");})'
   +'.catch(function(e){alert("下載失敗："+e.message);b.textContent=o;b.disabled=false;});}<\/script>'

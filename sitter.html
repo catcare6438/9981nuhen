@@ -699,13 +699,7 @@ function dbRowToOrder(r){
       <div class="sec-title">📅 基本資訊</div>
       <div class="fgrid">
         <div class="field"><label>回報日期</label><input type="date" id="rDate"></div>
-        <div class="field"><label>服務時段（手動輸入）</label>
-          <div style="display:flex;align-items:center;gap:6px;">
-            <input type="time" id="rTimeStart" style="flex:1;">
-            <span style="color:var(--tl);font-size:.82rem;">—</span>
-            <input type="time" id="rTimeEnd" style="flex:1;">
-          </div>
-        </div>
+        <input type="hidden" id="rTimeStart"><input type="hidden" id="rTimeEnd">
       </div>
     </div>
 
@@ -2163,6 +2157,7 @@ async function renderHistList(reps){
           <div><span style="color:var(--tl);">進食：</span><strong>${p.food||'—'}</strong></div>
           <div><span style="color:var(--tl);">飲水：</span><strong>${p.water||'—'}</strong></div>
         </div>
+        ${condViewHtml(p)}
         ${p.emotions?.length?`<div style="margin-top:7px;font-size:.72rem;"><span style="color:var(--tl);">💞 情緒：</span>${p.emotions.map(e=>`<span style="background:rgba(255,184,0,.12);color:#8B6000;border:1px solid #FFB800;border-radius:10px;padding:1px 7px;font-size:.68rem;margin:1px 2px;display:inline-block;">${e}</span>`).join('')}</div>`:''}
         ${p.notes?`<div style="margin-top:7px;font-size:.76rem;background:#fff;border-radius:7px;padding:6px 8px;color:var(--t);">✨ ${p.notes}</div>`:''}
       </div>`).join('')
@@ -2720,6 +2715,61 @@ function switchPetTab(idx){
   document.querySelectorAll('.pt').forEach((t,i)=>t.classList.toggle('on',i===idx));
   renderPetForm(idx);
 }
+
+// ── 各項狀況照片（眼睛有分泌物拍眼屎、便便、嘔吐物等）──
+function condViewHtml(p){
+  var L={spirit:'精神',eyes:'眼鼻',poop:'糞便',urine:'尿液',food:'進食',water:'飲水'},h='';
+  var cp=p&&p.condPhotos; if(!cp)return '';
+  Object.keys(L).forEach(function(k){
+    (cp[k]||[]).forEach(function(u){h+='<a href="'+u+'" target="_blank" style="text-align:center;font-size:.6rem;color:var(--tl);text-decoration:none;"><img src="'+u+'" style="width:60px;height:60px;object-fit:cover;border-radius:8px;border:1.5px solid var(--pk3);display:block;"><span>'+L[k]+'</span></a>';});
+  });
+  return h?'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;">'+h+'</div>':'';
+}
+function condBox(idx,key,d){
+  var arr=(d&&d.condPhotos&&d.condPhotos[key])||[];
+  return '<div style="margin-top:5px;"><label style="display:inline-flex;align-items:center;gap:4px;font-size:.7rem;color:#6A1B9A;background:#F3E5F5;border:1.5px dashed #BA68C8;border-radius:8px;padding:3px 9px;cursor:pointer;">📷 狀況照片'
+    +'<input type="file" accept="image/*" multiple style="display:none;" onchange="addCondPhotos('+idx+',\''+key+'\',this)"></label>'
+    +'<div id="cp-'+idx+'-'+key+'" style="display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;">'+condThumbs(idx,key,arr)+'</div></div>';
+}
+function condThumbs(idx,key,arr){
+  return arr.map(function(u,i){
+    return '<div style="position:relative;width:56px;height:56px;"><img src="'+u+'" style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1.5px solid var(--pk3);">'
+      +'<span onclick="removeCondPhoto('+idx+',\''+key+'\','+i+')" style="position:absolute;top:-6px;right:-6px;background:#E05252;color:#fff;border-radius:50%;width:18px;height:18px;font-size:.65rem;display:flex;align-items:center;justify-content:center;cursor:pointer;">✕</span></div>';
+  }).join('');
+}
+function refreshCond(idx,key){
+  var el=document.getElementById('cp-'+idx+'-'+key);
+  if(el) el.innerHTML=condThumbs(idx,key,(petData[idx].condPhotos&&petData[idx].condPhotos[key])||[]);
+}
+function addCondPhotos(idx,key,input){
+  savePetData(idx);
+  Array.from(input.files).forEach(function(file){
+    var rd=new FileReader();
+    rd.onload=function(e){
+      var img=new Image();
+      img.onload=function(){
+        var max=1200,w=img.width,h=img.height;
+        if(w>max){h=Math.round(h*max/w);w=max;}
+        if(h>max){w=Math.round(w*max/h);h=max;}
+        var cv=document.createElement('canvas');cv.width=w;cv.height=h;
+        cv.getContext('2d').drawImage(img,0,0,w,h);
+        if(!petData[idx])petData[idx]={emotions:[]};
+        if(!petData[idx].condPhotos)petData[idx].condPhotos={};
+        if(!petData[idx].condPhotos[key])petData[idx].condPhotos[key]=[];
+        petData[idx].condPhotos[key].push(cv.toDataURL('image/jpeg',0.82));
+        refreshCond(idx,key);
+      };
+      img.src=e.target.result;
+    };
+    rd.readAsDataURL(file);
+  });
+  input.value='';
+}
+function removeCondPhoto(idx,key,i){
+  savePetData(idx);
+  var a=petData[idx].condPhotos&&petData[idx].condPhotos[key];
+  if(a){a.splice(i,1);refreshCond(idx,key);}
+}
 function renderPetForm(idx){
   const d=petData[idx]||{emotions:[]};
   const nm=petNames[idx];
@@ -2739,17 +2789,17 @@ function renderPetForm(idx){
     </div>
     <div class="fgrid">
       <div class="field"><label>整體精神狀態</label>
-        <select id="ps-spirit"><option ${(!d.spirit||d.spirit==='精神良好')?'selected':''}>精神良好</option><option ${d.spirit==='非常活躍'?'selected':''}>非常活躍</option><option ${d.spirit==='略顯疲憊'?'selected':''}>略顯疲憊</option><option ${d.spirit==='精神不振'?'selected':''}>精神不振</option><option ${d.spirit==='行動遲緩'?'selected':''}>行動遲緩</option></select></div>
+        <select id="ps-spirit"><option ${(!d.spirit||d.spirit==='精神良好')?'selected':''}>精神良好</option><option ${d.spirit==='非常活躍'?'selected':''}>非常活躍</option><option ${d.spirit==='略顯疲憊'?'selected':''}>略顯疲憊</option><option ${d.spirit==='精神不振'?'selected':''}>精神不振</option><option ${d.spirit==='行動遲緩'?'selected':''}>行動遲緩</option></select>${condBox(idx,'spirit',d)}</div>
       <div class="field"><label>眼睛/鼻子狀況</label>
-        <select id="ps-eyes"><option ${(!d.eyes||d.eyes==='正常清潔')?'selected':''}>正常清潔</option><option ${d.eyes==='輕微分泌物'?'selected':''}>輕微分泌物</option><option ${d.eyes==='有分泌物（已清潔）'?'selected':''}>有分泌物（已清潔）</option><option ${d.eyes==='紅腫/異常'?'selected':''}>紅腫/異常</option></select></div>
+        <select id="ps-eyes"><option ${(!d.eyes||d.eyes==='正常清潔')?'selected':''}>正常清潔</option><option ${d.eyes==='輕微分泌物'?'selected':''}>輕微分泌物</option><option ${d.eyes==='有分泌物（已清潔）'?'selected':''}>有分泌物（已清潔）</option><option ${d.eyes==='紅腫/異常'?'selected':''}>紅腫/異常</option></select>${condBox(idx,'eyes',d)}</div>
       <div class="field"><label>糞便狀況</label>
-        <select id="ps-poop"><option ${(!d.poop||d.poop==='正常')?'selected':''}>正常</option><option ${d.poop==='未發現'?'selected':''}>未發現</option><option ${d.poop==='軟便'?'selected':''}>軟便</option><option ${d.poop==='水便'?'selected':''}>水便</option><option ${d.poop==='便秘跡象'?'selected':''}>便秘跡象</option><option ${d.poop==='帶血（已通報）'?'selected':''}>帶血（已通報）</option></select></div>
+        <select id="ps-poop"><option ${(!d.poop||d.poop==='正常')?'selected':''}>正常</option><option ${d.poop==='未發現'?'selected':''}>未發現</option><option ${d.poop==='軟便'?'selected':''}>軟便</option><option ${d.poop==='水便'?'selected':''}>水便</option><option ${d.poop==='便秘跡象'?'selected':''}>便秘跡象</option><option ${d.poop==='帶血（已通報）'?'selected':''}>帶血（已通報）</option></select>${condBox(idx,'poop',d)}</div>
       <div class="field"><label>尿液狀況</label>
-        <select id="ps-urine"><option ${(!d.urine||d.urine==='正常')?'selected':''}>正常</option><option ${d.urine==='量偏少'?'selected':''}>量偏少</option><option ${d.urine==='量偏多'?'selected':''}>量偏多</option><option ${d.urine==='有血尿（已通報）'?'selected':''}>有血尿（已通報）</option><option ${d.urine==='墊子外尿尿（已清潔）'?'selected':''}>墊子外尿尿（已清潔）</option></select></div>
+        <select id="ps-urine"><option ${(!d.urine||d.urine==='正常')?'selected':''}>正常</option><option ${d.urine==='量偏少'?'selected':''}>量偏少</option><option ${d.urine==='量偏多'?'selected':''}>量偏多</option><option ${d.urine==='有血尿（已通報）'?'selected':''}>有血尿（已通報）</option><option ${d.urine==='墊子外尿尿（已清潔）'?'selected':''}>墊子外尿尿（已清潔）</option><option ${d.urine==='尚無排尿'?'selected':''}>尚無排尿</option></select>${condBox(idx,'urine',d)}</div>
       <div class="field"><label>進食狀況</label>
-        <select id="ps-food"><option ${(!d.food||d.food==='食慾正常')?'selected':''}>食慾正常</option><option ${d.food==='食量偏少'?'selected':''}>食量偏少</option><option ${d.food==='幾乎不吃'?'selected':''}>幾乎不吃</option><option ${d.food==='食量偏多'?'selected':''}>食量偏多</option></select></div>
+        <select id="ps-food"><option ${(!d.food||d.food==='食慾正常')?'selected':''}>食慾正常</option><option ${d.food==='食量偏少'?'selected':''}>食量偏少</option><option ${d.food==='幾乎不吃'?'selected':''}>幾乎不吃</option><option ${d.food==='食量偏多'?'selected':''}>食量偏多</option><option ${d.food==='離開前未進食'?'selected':''}>離開前未進食</option></select>${condBox(idx,'food',d)}</div>
       <div class="field"><label>飲水狀況</label>
-        <select id="ps-water"><option ${(!d.water||d.water==='有飲水，正常')?'selected':''}>有飲水，正常</option><option ${d.water==='飲水量偏少'?'selected':''}>飲水量偏少</option><option ${d.water==='飲水量偏多'?'selected':''}>飲水量偏多</option><option ${d.water==='未觀察到飲水'?'selected':''}>未觀察到飲水</option></select></div>
+        <select id="ps-water"><option ${(!d.water||d.water==='有飲水，正常')?'selected':''}>有飲水，正常</option><option ${d.water==='飲水量偏少'?'selected':''}>飲水量偏少</option><option ${d.water==='飲水量偏多'?'selected':''}>飲水量偏多</option><option ${d.water==='未觀察到飲水'?'selected':''}>未觀察到飲水</option></select>${condBox(idx,'water',d)}</div>
     </div>
     <!-- 20 emotion tags -->
     <div style="margin-top:12px;">
@@ -2787,6 +2837,7 @@ function savePetData(idx){
     water:document.getElementById('ps-water')?.value||'',
     notes:document.getElementById('ps-notes')?.value||'',
     emotions:petData[idx]?.emotions||[],
+    condPhotos:petData[idx]?.condPhotos||{},
   };
 }
 
@@ -3149,6 +3200,23 @@ async function submitReport(){
   const services=Array.from(document.querySelectorAll('#svcChecks input:checked')).map(c=>c.value);
   const disinfect=Array.from(document.querySelectorAll('#disinfectChecks input:checked')).map(c=>c.value);
   const safety=Array.from(document.querySelectorAll('#safetyChecks input:checked')).map(c=>c.value);
+  // 狀況照片先上傳到 R2，換成網址
+  try{
+    var _btnSub=document.querySelector('#reportMod .sub-btn, #reportMod button[onclick*="submitReport"]');
+    for(var _pidx in petData){
+      var _cp=petData[_pidx]&&petData[_pidx].condPhotos; if(!_cp)continue;
+      for(var _ck in _cp){
+        for(var _ci=0;_ci<_cp[_ck].length;_ci++){
+          var _u=_cp[_ck][_ci];
+          if(_u&&_u.startsWith('data:')){
+            try{_cp[_ck][_ci]=await uploadImageToR2(_u,'cond-'+_ck+'-'+Date.now()+'-'+_pidx+'-'+_ci+'.jpg');}
+            catch(e){console.warn('狀況照片上傳失敗:',e.message);}
+          }
+        }
+        _cp[_ck]=_cp[_ck].filter(function(u){return u&&u.startsWith('http');});
+      }
+    }
+  }catch(e){console.warn('狀況照片處理中斷',e);}
   const _allBk=await getB();
   const bk=_allBk.find(b=>b.id===currentBookId||b.id===parseInt(currentBookId));
   const r={

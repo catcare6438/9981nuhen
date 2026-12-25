@@ -2258,17 +2258,20 @@ async function openEditReport(ts){
   // Use rep instead of r below
   const _r=rep;
 
-  const SVC=['清理排泄物','更換貓砂/墊子','補充飼料','確認飲水機正常','陪伴互動','餵藥完成','點藥完成','皮下點滴協助','散步外出','剪指甲','舒緩按摩','協助排便導尿'];
-  const DISINFECT=['雙手消毒清潔','穿上鞋套','配戴口罩','進門留意門縫','攜帶消毒液','工具包確認齊全'];
-  const SAFETY=['離開前確認門窗','確認飲水充足','確認飼料充足','關好房間門','確認貓/狗咪安全'];
+  function domList(id,fb){var a=Array.from(document.querySelectorAll('#'+id+' input')).map(function(x){return x.value;}).filter(Boolean);return a.length?a:fb;}
+  const SVC=domList('svcChecks',['清理排泄物','更換貓砂/墊子','補充飼料','確認飲水機正常','陪伴互動','餵藥完成','點藥完成','皮下點滴協助','散步外出','剪指甲','舒緩按摩','協助排便導尿']);
+  const DISINFECT=domList('disinfectChecks',['雙手消毒清潔','穿上鞋套','配戴口罩','進門留意門縫','攜帶消毒液','工具包確認齊全']);
+  const SAFETY=domList('safetyChecks',['離開前確認門窗','確認飲水充足','確認飼料充足','關好房間門','確認貓/狗咪安全']);
 
   function cbs(list,checked,name){
+    list=list.concat((checked||[]).filter(function(v){return list.indexOf(v)<0;}));
     return list.map(function(v){
       var on=(checked||[]).includes(v)?'checked':'';
       return '<label style="display:flex;align-items:center;gap:6px;font-size:.8rem;padding:3px 0;cursor:pointer;"><input type="checkbox" name="er-'+name+'" value="'+v+'" '+on+'> '+v+'</label>';
     }).join('');
   }
   function sel(id,opts,val){
+    if(val&&opts.indexOf(val)<0) opts=opts.concat([val]);
     return '<select id="'+id+'" style="width:100%;padding:6px 8px;border:1.5px solid var(--pk3);border-radius:8px;font-family:inherit;font-size:.82rem;outline:none;">'
       +opts.map(function(o){return '<option'+(o===val?' selected':'')+'>'+o+'</option>';}).join('')+'</select>';
   }
@@ -2277,19 +2280,73 @@ async function openEditReport(ts){
   window._erPhotos = (_r.petPhotos||[]).map(function(p){return typeof p==='string'?{dataUrl:p}:p;});
 
   var petHtml='';
+  var EO={
+    spirit:['精神良好','非常活躍','略顯疲憊','精神不振','行動遲緩'],
+    eyes:['正常清潔','輕微分泌物','有分泌物（已清潔）','紅腫/異常'],
+    poop:['正常','未發現','軟便','水便','便秘跡象','帶血（已通報）'],
+    urine:['正常','量偏少','量偏多','有血尿（已通報）','墊子外尿尿（已清潔）','尚無排尿'],
+    food:['食慾正常','食量偏少','幾乎不吃','食量偏多','離開前未進食'],
+    water:['有飲水，正常','飲水量偏少','飲水量偏多','未觀察到飲水']
+  };
+  var EL={spirit:'精神',eyes:'眼睛/鼻子',poop:'糞便',urine:'尿液',food:'進食',water:'飲水'};
+  window._erCond=[]; window._erEmo=[];
+  window.erCondHtml=function(i,k){
+    var arr=(window._erCond[i]&&window._erCond[i][k])||[];
+    return '<div id="ercp-'+i+'-'+k+'" style="display:flex;flex-wrap:wrap;gap:5px;margin-top:4px;">'+arr.map(function(u,j){
+      return '<div style="position:relative;width:50px;height:50px;"><img src="'+u+'" style="width:50px;height:50px;object-fit:cover;border-radius:7px;border:1.5px solid var(--pk3);"><span onclick="erCondDel('+i+',\''+k+'\','+j+')" style="position:absolute;top:-6px;right:-6px;background:#E05252;color:#fff;border-radius:50%;width:17px;height:17px;font-size:.6rem;display:flex;align-items:center;justify-content:center;cursor:pointer;">✕</span></div>';
+    }).join('')+'</div>';
+  };
+  window.erCondRefresh=function(i,k){var el=document.getElementById('ercp-'+i+'-'+k);if(el)el.outerHTML=erCondHtml(i,k);};
+  window.erCondDel=function(i,k,j){window._erCond[i][k].splice(j,1);erCondRefresh(i,k);};
+  window.erCondAdd=function(i,k,input){
+    Array.from(input.files).forEach(function(file){
+      var rd=new FileReader();
+      rd.onload=function(e){var im=new Image();im.onload=function(){
+        var max=1200,w=im.width,h=im.height;if(w>max){h=Math.round(h*max/w);w=max;}if(h>max){w=Math.round(w*max/h);h=max;}
+        var cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(im,0,0,w,h);
+        if(!window._erCond[i])window._erCond[i]={};
+        if(!window._erCond[i][k])window._erCond[i][k]=[];
+        window._erCond[i][k].push(cv.toDataURL('image/jpeg',0.82));
+        erCondRefresh(i,k);
+      };im.src=e.target.result;};
+      rd.readAsDataURL(file);
+    });
+    input.value='';
+  };
+  window.erToggleEmo=function(i,e,el){
+    var a=window._erEmo[i]=window._erEmo[i]||[];
+    var x=a.indexOf(e);if(x>=0)a.splice(x,1);else a.push(e);
+    el.classList.toggle('on',x<0);
+  };
   (_r.petReports||[]).forEach(function(p,i){
+    window._erCond[i]={};
+    Object.keys(p.condPhotos||{}).forEach(function(k){window._erCond[i][k]=(p.condPhotos[k]||[]).slice();});
+    window._erEmo[i]=(p.emotions||[]).slice();
+    var emoAll=EMOTIONS20.concat(window._erEmo[i].filter(function(e){return EMOTIONS20.indexOf(e)<0;}));
+    var fields=['spirit','eyes','poop','urine','food','water'].map(function(k){
+      return '<div><div style="font-size:.72rem;color:var(--tl);margin-bottom:3px;">'+EL[k]+'</div>'+sel('er-'+k+'-'+i,EO[k],p[k]||EO[k][0])
+        +'<label style="display:inline-flex;align-items:center;gap:3px;margin-top:4px;font-size:.68rem;color:#6A1B9A;background:#F3E5F5;border:1.5px dashed #BA68C8;border-radius:7px;padding:2px 8px;cursor:pointer;">📷 狀況照片<input type="file" accept="image/*" multiple style="display:none;" onchange="erCondAdd('+i+',\''+k+'\',this)"></label>'
+        +erCondHtml(i,k)+'</div>';
+    }).join('');
     petHtml+='<div style="background:var(--pk4);border-radius:12px;padding:12px;margin-bottom:10px;border:1.5px solid var(--pk3);">'
       +'<div style="font-weight:900;font-size:.84rem;color:var(--pk);margin-bottom:8px;">🐾 '+(p.name||'毛孩'+(i+1))+'</div>'
-      +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">'
-      +'<div><div style="font-size:.72rem;color:var(--tl);margin-bottom:3px;">精神</div>'+sel('er-spirit-'+i,['精神良好','非常活躍','略顯疲憊','精神不振','行動遲緩'],p.spirit||'精神良好')+'</div>'
-      +'<div><div style="font-size:.72rem;color:var(--tl);margin-bottom:3px;">眼鼻</div>'+sel('er-eyes-'+i,['正常清潔','輕微分泌物','有分泌物（已清潔）','紅腫/異常'],p.eyes||'正常清潔')+'</div>'
-      +'<div><div style="font-size:.72rem;color:var(--tl);margin-bottom:3px;">糞便</div>'+sel('er-poop-'+i,['正常','未發現','軟便','水便','便秘跡象','帶血（已通報）'],p.poop||'正常')+'</div>'
-      +'<div><div style="font-size:.72rem;color:var(--tl);margin-bottom:3px;">進食</div>'+sel('er-food-'+i,['食慾正常','食量偏少','幾乎不吃','食量偏多'],p.food||'食慾正常')+'</div>'
-      +'<div><div style="font-size:.72rem;color:var(--tl);margin-bottom:3px;">飲水</div>'+sel('er-water-'+i,['飲水正常','飲水偏少','幾乎不喝','飲水偏多'],p.water||'飲水正常')+'</div>'
-      +'</div>'
-      +'<textarea id="er-pet-note-'+i+'" rows="2" style="width:100%;padding:6px 10px;border:1.5px solid var(--pk3);border-radius:8px;font-family:inherit;font-size:.8rem;outline:none;resize:vertical;box-sizing:border-box;" placeholder="備註...">'+(p.note||p.status||'')+'</textarea>'
+      +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">'+fields+'</div>'
+      +'<div style="font-size:.72rem;color:var(--tl);margin-bottom:4px;">💞 今日情緒觀察（可多選）</div>'
+      +'<div class="etag-grid" style="margin-bottom:8px;">'+emoAll.map(function(e){return '<div class="etag'+(window._erEmo[i].indexOf(e)>=0?' on':'')+'" onclick="erToggleEmo('+i+',this.textContent,this)">'+e+'</div>';}).join('')+'</div>'
+      +'<div style="font-size:.72rem;color:var(--tl);margin-bottom:3px;">互動紀錄 / 可愛瞬間</div>'
+      +'<textarea id="er-pet-note-'+i+'" rows="3" style="width:100%;padding:6px 10px;border:1.5px solid var(--pk3);border-radius:8px;font-family:inherit;font-size:.8rem;outline:none;resize:vertical;box-sizing:border-box;">'+(p.notes||p.note||p.status||'')+'</textarea>'
       +'</div>';
   });
+
+  // 清潔前後照片（可移除）
+  window._erClean=(_r.cleanPhotos||[]).map(function(c){return {groupIdx:c.groupIdx,side:c.side,url:c.url||c.dataUrl||'',label:c.label||''};}).filter(function(c){return c.url;});
+  window.erRenderClean=function(){
+    var el=document.getElementById('er-clean-row');if(!el)return;
+    el.innerHTML=(window._erClean||[]).map(function(c,i){
+      return '<div style="position:relative;width:64px;"><img src="'+c.url+'" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1.5px solid var(--pk3);"><div style="font-size:.6rem;text-align:center;color:var(--tl);">'+(c.label||'清潔')+(c.side==='before'?'前':'後')+'</div>'
+        +'<span onclick="window._erClean.splice('+i+',1);erRenderClean();" style="position:absolute;top:-6px;right:-6px;background:#E05252;color:#fff;border-radius:50%;width:17px;height:17px;font-size:.6rem;display:flex;align-items:center;justify-content:center;cursor:pointer;">✕</span></div>';
+    }).join('')||'<span style="font-size:.74rem;color:var(--tl);">（無清潔照片）</span>';
+  };
 
   // Build existing photos preview
   function buildErPhotoPreview(){
@@ -2400,6 +2457,7 @@ async function openEditReport(ts){
     +(petHtml?'<div style="margin-bottom:10px;"><div style="font-size:.74rem;font-weight:800;color:var(--pk);margin-bottom:6px;">🐾 毛孩狀況</div>'+petHtml+'</div>':'')
     +'<div style="margin-bottom:10px;"><div style="font-size:.74rem;font-weight:800;color:var(--tl);margin-bottom:6px;">✅ 離開前確認</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:2px;">'+cbs(SAFETY,_r.safety,'safety')+'</div></div>'
     +'<div style="margin-bottom:10px;"><div style="font-size:.74rem;font-weight:800;color:var(--tl);margin-bottom:4px;">💌 日記備註</div><textarea id="er-diary" rows="4" style="width:100%;padding:8px 12px;border:1.5px solid var(--pk3);border-radius:8px;font-family:inherit;font-size:.84rem;outline:none;resize:vertical;box-sizing:border-box;">'+(_r.diary||'')+'</textarea></div>'
+    +'<div style="margin-bottom:10px;"><div style="font-size:.74rem;font-weight:800;color:var(--tl);margin-bottom:6px;">🧹 清潔前後照片</div><div id="er-clean-row" style="display:flex;flex-wrap:wrap;gap:8px;"></div></div>'
     // Photos section
     +'<div style="margin-bottom:10px;"><div style="font-size:.74rem;font-weight:800;color:var(--tl);margin-bottom:6px;">📸 毛孩照片</div>'
     +'<div id="er-photo-row" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;"></div>'
@@ -2413,6 +2471,7 @@ async function openEditReport(ts){
   document.getElementById('editRepContent').innerHTML=html;
   // Init photo preview after DOM ready
   setTimeout(buildErPhotoPreview, 50);
+  setTimeout(function(){erRenderClean();},50);
   // Init video preview
   setTimeout(function(){if(typeof erRenderVideos==='function')erRenderVideos();}, 50);
   document.getElementById('editRepMod').style.display='block';
@@ -2427,6 +2486,7 @@ async function saveEditReport(){
     const{data}=await _supa.from('reports').select('*').eq('ts',Number(ts)||ts).limit(1);
     if(data&&data.length) rep=data[0];
   }catch(e){}
+  if(rep&&rep.petReports===undefined) rep=mapReport(rep);
   if(!rep){
     const allRep=await getReps();
     rep=allRep.find(function(x){return String(x.ts)===String(ts);});
@@ -2443,16 +2503,37 @@ async function saveEditReport(){
   const services=Array.from(document.querySelectorAll('input[name="er-svc"]:checked')).map(function(x){return x.value;});
   const safety=Array.from(document.querySelectorAll('input[name="er-safety"]:checked')).map(function(x){return x.value;});
 
-  const petReports = (r.petReports||r.pet_reports||[]).map(function(p,i){
-    return Object.assign({},p,{
-      spirit:document.getElementById('er-spirit-'+i)?.value||p.spirit||'',
-      eyes:document.getElementById('er-eyes-'+i)?.value||p.eyes||'',
-      poop:document.getElementById('er-poop-'+i)?.value||p.poop||'',
-      food:document.getElementById('er-food-'+i)?.value||p.food||'',
-      water:document.getElementById('er-water-'+i)?.value||p.water||'',
-      note:document.getElementById('er-pet-note-'+i)?.value||p.note||''
-    });
-  });
+  const petReports = [];
+  var _srcPets=(r.petReports||r.pet_reports||[]);
+  for(var _i=0;_i<_srcPets.length;_i++){
+    var p=_srcPets[_i];
+    var cond={};
+    var _cs=(window._erCond&&window._erCond[_i])||{};
+    for(var _k in _cs){
+      var _arr=[];
+      for(var _j=0;_j<_cs[_k].length;_j++){
+        var _u=_cs[_k][_j];
+        if(_u&&_u.startsWith('data:')){
+          try{_u=await uploadImageToR2(_u,'cond-'+_k+'-'+Date.now()+'-'+_i+'-'+_j+'.jpg');}catch(e){console.warn('狀況照片上傳失敗',e);_u='';}
+        }
+        if(_u) _arr.push(_u);
+      }
+      if(_arr.length) cond[_k]=_arr;
+    }
+    var _nt=document.getElementById('er-pet-note-'+_i);
+    var _noteVal=_nt?_nt.value:(p.notes||p.note||'');
+    petReports.push(Object.assign({},p,{
+      spirit:document.getElementById('er-spirit-'+_i)?.value||p.spirit||'',
+      eyes:document.getElementById('er-eyes-'+_i)?.value||p.eyes||'',
+      poop:document.getElementById('er-poop-'+_i)?.value||p.poop||'',
+      urine:document.getElementById('er-urine-'+_i)?.value||p.urine||'',
+      food:document.getElementById('er-food-'+_i)?.value||p.food||'',
+      water:document.getElementById('er-water-'+_i)?.value||p.water||'',
+      emotions:(window._erEmo&&window._erEmo[_i])||p.emotions||[],
+      notes:_noteVal, note:_noteVal,
+      condPhotos:cond
+    }));
+  }
 
   // Upload pet photos to R2
   var _petPhotosSrc=(window._erPhotos||[]).map(function(p){return p.dataUrl||p.url||'';}).filter(Boolean);
@@ -2464,22 +2545,12 @@ async function saveEditReport(){
       catch(e){ console.warn('照片上傳失敗，改存URL:',e); petPhotos.push(_src); }
     } else { petPhotos.push(_src); }
   }
-  // Upload clean photos to R2（清潔照片也要上傳，讓PDF能讀取）
-  var cleanPhotosSrc=reportCleanPhotos.map(function(p){return {groupIdx:p.groupIdx,side:p.side,dataUrl:p.dataUrl,label:p.label||''};});
-  var cleanPhotosOut=[];
-  for(var _ci=0;_ci<cleanPhotosSrc.length;_ci++){
-    var _cp=cleanPhotosSrc[_ci];
-    var _cu=_cp.dataUrl||'';
-    if(_cu.startsWith('data:')){
-      try{ var _curl=await uploadImageToR2(_cu,'clean-'+Date.now()+'-'+_ci+'.jpg'); cleanPhotosOut.push({groupIdx:_cp.groupIdx,side:_cp.side,url:_curl,label:_cp.label}); }
-      catch(e){ cleanPhotosOut.push(_cp); }
-    } else { cleanPhotosOut.push(_cp); }
-  }
+  var cleanPhotosOut=(window._erClean||[]).map(function(c){return {groupIdx:c.groupIdx,side:c.side,url:c.url,label:c.label||''};});
   const erVideoList=(window._erVideos||[]).map(function(v){return v.dataUrl;});
   const videoDataUrl=erVideoList[0]||'';
   const updates = {date:date, time_start:timeStart, time_end:timeEnd, diary:diary,
     disinfect:disinfect, services:services, safety:safety, pet_reports:petReports,
-    pet_photos:petPhotos, video_data_url:videoDataUrl, videos:erVideoList};
+    pet_photos:petPhotos, clean_photos:cleanPhotosOut, video_data_url:videoDataUrl, videos:erVideoList};
 
   const btn = document.querySelector('#editRepMod button');
   if(btn){btn.textContent='⏳ 儲存中...';btn.disabled=true;}
@@ -2505,8 +2576,13 @@ async function saveEditReport(){
 async function deleteReport(ts){
   if(!confirm('確定要刪除這筆回報紀錄嗎？\n此操作無法復原。')) return;
   try{
-    const{error}=await _supa.from('reports').delete().eq('ts',ts);
-    if(error) throw new Error(error.message);
+    var res=await fetch(WORKER_URL+'/reports?ts='+encodeURIComponent(String(ts)),{method:'DELETE'});
+    var j={};try{j=await res.json();}catch(e){}
+    if(!res.ok||(j&&j.error)) throw new Error((j&&j.error)||('HTTP '+res.status));
+    // 清除快取，確保列表立即更新
+    try{ _allReportsCache=null; _allReportsCacheTime=0; }catch(e){}
+    try{ if(typeof clearOrdersCache==='function') clearOrdersCache(); }catch(e){}
+    alert('✅ 已刪除回報');
     renderCases();
   }catch(e){
     alert('刪除失敗：'+e.message);

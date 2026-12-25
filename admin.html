@@ -6538,6 +6538,38 @@ async function _doPDF(bookId, bk, reports){
       }
       drawPhotoPage(loadedPetImgs,'🐾 寵物照片',pal);
       drawPhotoPage(loadedCleanImgs,'🧹 清潔照片',{bg:'#E8F5E9',bar:'#4CAF50',text:'#1B5E20',light:'#F1F8E9'});
+      // ── 狀況照片頁（眼屎／鼻涕／便便等，附標註）──
+      try{
+        var _CL={spirit:'精神',eyes:'眼鼻',poop:'糞便',urine:'尿液',food:'進食',water:'飲水'};
+        var condItems=[];
+        petReps.forEach(function(pr){
+          var cp=(pr&&pr.condPhotos)||{};
+          Object.keys(_CL).forEach(function(k){(cp[k]||[]).forEach(function(u){if(u&&String(u).indexOf('http')===0)condItems.push({u:u,label:(pr.name||pr.petName||'寶貝')+' ・ '+_CL[k]});});});
+        });
+        for(var ci0=0;ci0<condItems.length;ci0++) condItems[ci0].img=await loadImg(condItems[ci0].u);
+        condItems=condItems.filter(function(x){return x.img;});
+        var CPAL={bg:'#FFFFFF',bar:'#BA68C8',text:'#4A148C',light:'#F3E5F5'};
+        for(var cpg=0;cpg<condItems.length;cpg+=4){
+          var grp=condItems.slice(cpg,cpg+4);
+          var mkc=mkCV(),cvC=mkc.cv,cx=mkc.ctx;
+          cx.fillStyle='#FFFFFF';cx.fillRect(0,0,PW,PH);
+          cx.fillStyle=CPAL.bar;cx.fillRect(0,0,PW,44);
+          T(cx,'Day '+(ri+1)+'  📷 狀況照片',14,28,CPAL.bg,12,true);
+          T(cx,dateStr,PW-14,28,CPAL.bg,9,false,'right');
+          var MG=12,GP=8,IWc=Math.floor((PW-MG*2-GP)/2),IHc=Math.floor((PH-44-16-MG-GP)/2)-12;
+          grp.forEach(function(it,gi){
+            var gx=MG+(gi%2)*(IWc+GP),gy=50+Math.floor(gi/2)*(IHc+12+GP);
+            var nw=it.img.naturalWidth||it.img.width||1,nh=it.img.naturalHeight||it.img.height||1;
+            var sc=Math.min(IWc/nw,IHc/nh);
+            cx.drawImage(it.img,gx+(IWc-nw*sc)/2,gy+(IHc-nh*sc)/2,nw*sc,nh*sc);
+            RR(cx,gx,gy,IWc,IHc,3,null,JP.gray3,0.5);
+            T(cx,it.label,gx+IWc/2,gy+IHc+9,CPAL.text,8,true,'center');
+          });
+          cx.fillStyle=CPAL.bar;cx.fillRect(0,PH-16,PW,16);
+          T(cx,'貓窩裏  Day '+(ri+1)+'  狀況照片  '+dateStr,PW/2,PH-4,CPAL.bg,8,false,'center');
+          addToPDF(cvC,false);
+        }
+      }catch(ce){console.warn('狀況照片頁失敗',ce);}
     }
 
     var fname='貓窩裏_'+(bk.ownerName||'')+'_照護紀錄_'+new Date().toISOString().slice(0,10)+'.pdf';
@@ -13106,6 +13138,38 @@ async function _doPDF(bookId, bk, reports){
       }
       drawPhotoPage(loadedPetImgs,'🐾 寵物照片',pal);
       drawPhotoPage(loadedCleanImgs,'🧹 清潔照片',{bg:'#E8F5E9',bar:'#4CAF50',text:'#1B5E20',light:'#F1F8E9'});
+      // ── 狀況照片頁（眼屎／鼻涕／便便等，附標註）──
+      try{
+        var _CL={spirit:'精神',eyes:'眼鼻',poop:'糞便',urine:'尿液',food:'進食',water:'飲水'};
+        var condItems=[];
+        petReps.forEach(function(pr){
+          var cp=(pr&&pr.condPhotos)||{};
+          Object.keys(_CL).forEach(function(k){(cp[k]||[]).forEach(function(u){if(u&&String(u).indexOf('http')===0)condItems.push({u:u,label:(pr.name||pr.petName||'寶貝')+' ・ '+_CL[k]});});});
+        });
+        for(var ci0=0;ci0<condItems.length;ci0++) condItems[ci0].img=await loadImg(condItems[ci0].u);
+        condItems=condItems.filter(function(x){return x.img;});
+        var CPAL={bg:'#FFFFFF',bar:'#BA68C8',text:'#4A148C',light:'#F3E5F5'};
+        for(var cpg=0;cpg<condItems.length;cpg+=4){
+          var grp=condItems.slice(cpg,cpg+4);
+          var mkc=mkCV(),cvC=mkc.cv,cx=mkc.ctx;
+          cx.fillStyle='#FFFFFF';cx.fillRect(0,0,PW,PH);
+          cx.fillStyle=CPAL.bar;cx.fillRect(0,0,PW,44);
+          T(cx,'Day '+(ri+1)+'  📷 狀況照片',14,28,CPAL.bg,12,true);
+          T(cx,dateStr,PW-14,28,CPAL.bg,9,false,'right');
+          var MG=12,GP=8,IWc=Math.floor((PW-MG*2-GP)/2),IHc=Math.floor((PH-44-16-MG-GP)/2)-12;
+          grp.forEach(function(it,gi){
+            var gx=MG+(gi%2)*(IWc+GP),gy=50+Math.floor(gi/2)*(IHc+12+GP);
+            var nw=it.img.naturalWidth||it.img.width||1,nh=it.img.naturalHeight||it.img.height||1;
+            var sc=Math.min(IWc/nw,IHc/nh);
+            cx.drawImage(it.img,gx+(IWc-nw*sc)/2,gy+(IHc-nh*sc)/2,nw*sc,nh*sc);
+            RR(cx,gx,gy,IWc,IHc,3,null,JP.gray3,0.5);
+            T(cx,it.label,gx+IWc/2,gy+IHc+9,CPAL.text,8,true,'center');
+          });
+          cx.fillStyle=CPAL.bar;cx.fillRect(0,PH-16,PW,16);
+          T(cx,'貓窩裏  Day '+(ri+1)+'  狀況照片  '+dateStr,PW/2,PH-4,CPAL.bg,8,false,'center');
+          addToPDF(cvC,false);
+        }
+      }catch(ce){console.warn('狀況照片頁失敗',ce);}
     }
 
     var fname='貓窩裏_'+(bk.ownerName||'')+'_照護紀錄_'+new Date().toISOString().slice(0,10)+'.pdf';

@@ -1036,6 +1036,20 @@ function toggleDetail(id){
 
 var _lbPhotos=[], _lbIdx=0;
 
+
+// ── 各項狀況照片（眼屎、鼻涕、便便…）──
+window._condLB=window._condLB||[];
+function condPhotoHtml(p){
+  var L={spirit:'精神',eyes:'眼睛/鼻子',poop:'糞便',urine:'尿液',food:'進食',water:'飲水'};
+  var cp=p&&p.condPhotos; if(!cp)return '';
+  var all=[],meta=[];
+  Object.keys(L).forEach(function(k){(cp[k]||[]).forEach(function(u){if(u&&String(u).indexOf('http')===0){all.push(u);meta.push(L[k]);}});});
+  if(!all.length)return '';
+  var id=window._condLB.push(all)-1;
+  return '<div style="margin-top:10px;"><div style="font-size:.72rem;color:var(--tl);font-weight:700;margin-bottom:6px;">📷 狀況照片</div><div style="display:flex;flex-wrap:wrap;gap:8px;">'
+    +all.map(function(u,i){return '<div style="text-align:center;font-size:.66rem;color:var(--tl);cursor:pointer;" onclick="openLB(window._condLB['+id+']['+i+'],\'狀況照片.jpg\',window._condLB['+id+'],'+i+')"><img src="'+u+'" style="width:76px;height:76px;object-fit:cover;border-radius:10px;border:1.5px solid var(--pk3);display:block;"><span>'+meta[i]+'</span></div>';}).join('')
+    +'</div></div>';
+}
 function openLB(src, filename, allSrcs, startIdx){
   var actualSrc=(src instanceof HTMLElement)?src.src:(typeof src==='string'?src:'');
   if(!actualSrc)return;
@@ -1945,6 +1959,7 @@ function renderReport(r){
           <div class="pet-item"><div class="pet-item-label">進食狀況</div><div class="pet-item-val">${p.food||'—'}</div></div>
           <div class="pet-item"><div class="pet-item-label">飲水狀況</div><div class="pet-item-val">${p.water||'—'}</div></div>
         </div>
+        ${condPhotoHtml(p)}
         ${p.emotions?.length?`<div style="margin-top:10px;"><div style="font-size:.72rem;color:var(--tl);font-weight:700;margin-bottom:6px;">💞 今日情緒</div><div>${p.emotions.map(e=>`<span class="tag">${e}</span>`).join('')}</div></div>`:''}
         ${p.notes?`<div style="margin-top:8px;font-size:.83rem;color:var(--t);background:var(--pk4);border-radius:8px;padding:8px 10px;">✨ ${p.notes}</div>`:''}
       </div>`;

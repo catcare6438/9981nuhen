@@ -1142,7 +1142,31 @@ function calcBv2(bk){
   });
   const extraSub=extra*totalSessions;
   const svcSub=normSvcSub+holSvcSub+cnySvcSub+addonSub+extraSub;
-  const transportTotal=(bk.transport||0)*totalSessions;
+  // 車馬費：依各保母自己的車馬費 × 各自負責次數加總；沒有分派時才用訂單統一車馬費
+  const transportTotal=(function(){
+    try{
+      var as=parseAssignments(bk.assignedTo);
+      if(as.length){
+        var ss={};
+        if(as[0]&&as[0].slots!==undefined){
+          as.forEach(function(d){var c=(d.slots||[]).length;if(d.sitter)ss[d.sitter]=(ss[d.sitter]||0)+c;});
+        } else {
+          as.forEach(function(a){if(a.sitter&&a.slot)ss[a.sitter]=(ss[a.sitter]||0)+1;});
+        }
+        var names=Object.keys(ss);
+        if(names.length){
+          var sum=0;
+          names.forEach(function(n){
+            var a=as.find(function(x){return x.sitter===n;})||{};
+            var t=a.transport!=null?Number(a.transport):Number(bk.transport||0);
+            sum+=(t||0)*ss[n];
+          });
+          return sum;
+        }
+      }
+    }catch(e){}
+    return (bk.transport||0)*totalSessions;
+  })();
   const urgent=bk.urgent||0;
   const manualAdjs=Array.isArray(bk.manualAdjs)?bk.manualAdjs:(bk.manualAdj?[{amount:bk.manualAdj,reason:'調整'}]:[]);
   const manualAdj=manualAdjs.reduce((s,x)=>s+(parseInt(x.amount)||0),0);
@@ -2888,6 +2912,7 @@ function showDetail(bookId){
       var sTrans=sAssign.transport!=null?Number(sAssign.transport):Number(bk.transport||0);
       if(sTrans>0) rows+=R('🚗 車馬費（'+sName+'）',sTrans,'× '+sSess+'次',sTrans*sSess);
     });
+    if(!Object.keys(sitterSessions4).length&&bk.transport>0) rows+=R('車馬費',bk.transport,'× '+totalSessions+'次',(bk.transport)*totalSessions);
   } else if(bk.transport>0){
     rows+=R('車馬費',bk.transport,'× '+totalSessions+'次',(bk.transport)*totalSessions);
   }
@@ -6823,6 +6848,7 @@ async function saveSitterTransport(btn){
     if(allZero) bk.transport=0;
     btn.textContent='✅';
     setTimeout(function(){btn.textContent='儲存';},1500);
+    setTimeout(function(){showDetail(bookId);},700); // 重新計算並顯示最新總計
   }catch(e){alert('儲存失敗：'+e.message);}
 }
 
@@ -8512,7 +8538,31 @@ function calcBv2(bk){
   });
   const extraSub=extra*totalSessions;
   const svcSub=normSvcSub+holSvcSub+cnySvcSub+addonSub+extraSub;
-  const transportTotal=(bk.transport||0)*totalSessions;
+  // 車馬費：依各保母自己的車馬費 × 各自負責次數加總；沒有分派時才用訂單統一車馬費
+  const transportTotal=(function(){
+    try{
+      var as=parseAssignments(bk.assignedTo);
+      if(as.length){
+        var ss={};
+        if(as[0]&&as[0].slots!==undefined){
+          as.forEach(function(d){var c=(d.slots||[]).length;if(d.sitter)ss[d.sitter]=(ss[d.sitter]||0)+c;});
+        } else {
+          as.forEach(function(a){if(a.sitter&&a.slot)ss[a.sitter]=(ss[a.sitter]||0)+1;});
+        }
+        var names=Object.keys(ss);
+        if(names.length){
+          var sum=0;
+          names.forEach(function(n){
+            var a=as.find(function(x){return x.sitter===n;})||{};
+            var t=a.transport!=null?Number(a.transport):Number(bk.transport||0);
+            sum+=(t||0)*ss[n];
+          });
+          return sum;
+        }
+      }
+    }catch(e){}
+    return (bk.transport||0)*totalSessions;
+  })();
   const urgent=bk.urgent||0;
   const manualAdjs=Array.isArray(bk.manualAdjs)?bk.manualAdjs:(bk.manualAdj?[{amount:bk.manualAdj,reason:'調整'}]:[]);
   const manualAdj=manualAdjs.reduce((s,x)=>s+(parseInt(x.amount)||0),0);
@@ -9802,6 +9852,7 @@ function showDetail(bookId){
       var sTrans=sAssign.transport!=null?Number(sAssign.transport):Number(bk.transport||0);
       if(sTrans>0) rows+=R('🚗 車馬費（'+sName+'）',sTrans,'× '+sSess+'次',sTrans*sSess);
     });
+    if(!Object.keys(sitterSessions4).length&&bk.transport>0) rows+=R('車馬費',bk.transport,'× '+totalSessions+'次',(bk.transport)*totalSessions);
   } else if(bk.transport>0){
     rows+=R('車馬費',bk.transport,'× '+totalSessions+'次',(bk.transport)*totalSessions);
   }
@@ -13423,6 +13474,7 @@ async function saveSitterTransport(btn){
     if(allZero) bk.transport=0;
     btn.textContent='✅';
     setTimeout(function(){btn.textContent='儲存';},1500);
+    setTimeout(function(){showDetail(bookId);},700); // 重新計算並顯示最新總計
   }catch(e){alert('儲存失敗：'+e.message);}
 }
 

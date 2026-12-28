@@ -1109,6 +1109,7 @@ function refreshHolidaySet(){
 function calcSitterSalary(b){
   const mySess=getMySessions(b,ME?.name||'');
   var pfSitter=(_sitterSiteSettings&&(_sitterSiteSettings.pet_fees_sitter||_sitterSiteSettings.pet_extra_fees))||{};
+  pfSitter=Object.assign({},pfSitter,((_sitterSiteSettings&&_sitterSiteSettings.sitter_rates)||{})[ME?.name||'']||{}); // 個別保母費率
   var dayRate=Number(pfSitter.svcRate||pfSitter.rate||200);
   var holRate=Number(pfSitter.holRate||pfSitter.svcRate||300);
   var cnyRate=Number(pfSitter.cnyRate||pfSitter.holRate||pfSitter.svcRate||350);
@@ -2122,7 +2123,13 @@ async function renderSalaryView(){
     +rows;
 }
 
+var _histBookId=null;
+async function refreshHist(){
+  var reps=(await getReps(_histBookId||undefined)).filter(function(r){return r.sitter===ME.name;});
+  await renderHistList(reps);
+}
 async function viewHistory(bookId){
+  _histBookId=bookId||null;
   sw('history',document.querySelectorAll('.tab')[2]);
   renderHistList((await getReps(bookId)).filter(r=>r.sitter===ME.name));
 }
@@ -2134,6 +2141,7 @@ async function renderHistList(reps){
 
   const exportAllBtn=`<div style="margin-bottom:14px;">
     <button class="abtn ab-g" style="font-size:.82rem;padding:10px 18px;" onclick="exportAllReports()">📥 匯出全部回報明細</button>
+    <button class="abtn" style="font-size:.82rem;padding:10px 18px;margin-left:8px;background:#FFF8E1;border-color:#FFB300;color:#E65100;" onclick="restoreDeletedReports()">↩️ 還原已刪除回報</button>
   </div>`;
 
   rl.innerHTML=exportAllBtn+sorted.map(r=>{
@@ -2574,19 +2582,53 @@ async function saveEditReport(){
 }
 
 async function deleteReport(ts){
-  if(!confirm('確定要刪除這筆回報紀錄嗎？\n此操作無法復原。')) return;
+  if(!confirm('確定要刪除這筆回報紀錄嗎？\n（刪除前會先在本機備份一份，可從「↩️ 還原已刪除回報」找回）')) return;
   try{
+    // 刪除前先備份整筆資料
+    try{
+      var _br=await fetch(WORKER_URL+'/reports?ts='+encodeURIComponent(String(ts)));
+      var _bj=await _br.json();
+      if(Array.isArray(_bj)&&_bj[0]){
+        var _bk=JSON.parse(localStorage.getItem('deletedReportsBackup')||'[]');
+        _bk.unshift({deletedAt:Date.now(),row:_bj[0]});
+        while(_bk.length>30)_bk.pop();
+        localStorage.setItem('deletedReportsBackup',JSON.stringify(_bk));
+      }
+    }catch(e){console.warn('備份失敗',e);}
     var res=await fetch(WORKER_URL+'/reports?ts='+encodeURIComponent(String(ts)),{method:'DELETE'});
     var j={};try{j=await res.json();}catch(e){}
     if(!res.ok||(j&&j.error)) throw new Error((j&&j.error)||('HTTP '+res.status));
     // 清除快取，確保列表立即更新
     try{ _allReportsCache=null; _allReportsCacheTime=0; }catch(e){}
     try{ if(typeof clearOrdersCache==='function') clearOrdersCache(); }catch(e){}
-    alert('✅ 已刪除回報');
-    renderCases();
+    // 刪除後重新向伺服器確認該筆是否真的不在了
+    var _chk=await fetch(WORKER_URL+'/reports?ts='+encodeURIComponent(String(ts))+'&_t='+Date.now());
+    var _cj=await _chk.json();
+    if(Array.isArray(_cj)&&_cj.length) throw new Error('伺服器仍有這筆資料，刪除未生效');
+    alert('✅ 已刪除回報（飼主端也會同步移除）');
+    try{ await refreshHist(); }catch(e){ renderCases(); }
   }catch(e){
     alert('刪除失敗：'+e.message);
   }
+}
+async function restoreDeletedReports(){
+  var bk=[];try{bk=JSON.parse(localStorage.getItem('deletedReportsBackup')||'[]');}catch(e){}
+  if(!bk.length){alert('這台裝置沒有可還原的已刪除回報。');return;}
+  var msg='選擇要還原的回報（輸入編號）：\n\n'+bk.map(function(b,i){var r=b.row;return (i+1)+'. '+(r.date||'')+'　'+(r.book_name||'')+'　保母：'+(r.sitter||'')+'　（刪除於 '+new Date(b.deletedAt).toLocaleString('zh-TW')+'）';}).join('\n');
+  var n=parseInt(prompt(msg,'1'),10);
+  if(!n||n<1||n>bk.length)return;
+  var row=Object.assign({},bk[n-1].row); delete row.id;
+  ['pet_reports','services','disinfect','safety','pet_photos','clean_photos','videos'].forEach(function(k){
+    if(row[k]!=null&&typeof row[k]!=='string') row[k]=JSON.stringify(row[k]);
+  });
+  try{
+    var res=await fetch(WORKER_URL+'/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(row)});
+    var j={};try{j=await res.json();}catch(e){}
+    if(!res.ok||(j&&j.error)) throw new Error((j&&j.error)||('HTTP '+res.status));
+    bk.splice(n-1,1);localStorage.setItem('deletedReportsBackup',JSON.stringify(bk));
+    try{ _allReportsCache=null; _allReportsCacheTime=0; }catch(e){}
+    alert('✅ 已還原回報');renderCases();
+  }catch(e){alert('還原失敗：'+e.message);}
 }
 async function exportSingleReport(ts){
   const _allRep=await getReps();
@@ -3458,7 +3500,7 @@ function sw(t,el){
     document.getElementById(`tab-${p}`).style.display=p===t?'block':'none';
   });
   if(t==='salary')renderSalaryView();
-  if(t==='history')renderHistList(null);
+  if(t==='history'){_histBookId=null;renderHistList(null);}
 }
 
 function openChangePw(){

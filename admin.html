@@ -2235,6 +2235,7 @@ function buildOrderCard(bk, sCls, ownerPws){
     +'<button class="oa-btn" style="background:#FFF5F5;border-color:#FFBDBD;color:#E05252;" onclick="deleteOrder(this.dataset.id)" data-id="'+bk.id+'">🗑️ 刪除</button>'
     +'<button class="oa-btn" style="background:#FFF0FA;border-color:#E8A0B4;color:#9D174D;font-weight:900;" onclick="showQuotePDF(this.dataset.id)" data-id="'+bk.id+'">🧾 報價單</button>'
     +'<button class="oa-btn" style="background:#E8F5E9;border-color:#A5D6A7;color:#33691E;font-weight:900;" onclick="showVisitForm(this.dataset.id)" data-id="'+bk.id+'">📝 家訪表</button>'
+    +'<button class="oa-btn" style="background:#E3F7EA;border-color:#06C755;color:#06A34A;font-weight:900;" onclick="openSitterAsk(this.dataset.id)" data-id="'+bk.id+'">🧑‍🍼 保母</button>'
         +'<button class="oa-btn" style="background:#E8F5E9;border-color:#A5D6A7;color:#2E7D32;" onclick="exportOrderPDF(this.dataset.id)" data-id="'+bk.id+'">📄 打包PDF</button>'
       +'<button class="oa-btn" style="background:#FFF0FA;border-color:#F9A8D4;color:#9D174D;font-weight:900;" onclick="openPetQuickFill(this.dataset.id)" data-id="'+bk.id+'">🐾 補齊資料</button>'
     +'<button class="oa-btn" style="background:#FFF8E1;border-color:#FFD54F;color:#8B6000;" onclick="showVisitFillModal(\''+bk.id+'\',\''+encodeURIComponent(bk.ownerPhone||'')+'\')">🏠 補填家訪</button>'
@@ -5750,6 +5751,108 @@ async function removeVisitPhoto(bookId, photoIdx){
   }catch(e){alert('刪除失敗：'+e.message);}
 }
 
+// ══════ 保母 LINE 系統 ══════
+var SLINE_API='https://catwoli-api.catwoli6644.workers.dev/sitter-line';
+function _sx(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function _sFmt(ts){var d=new Date(ts);return (d.getMonth()+1)+'/'+d.getDate()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
+async function loadSitterLineBoxes(names){
+  var st={};
+  try{st=await (await fetch(SLINE_API+'/status',{cache:'no-store'})).json();}catch(e){}
+  (names||[]).forEach(function(n){
+    var box=document.getElementById('sm-line-'+n);
+    if(!box)return;
+    var bound=!!(st&&st[n]&&st[n].bound);
+    var q=encodeURIComponent(n);
+    box.innerHTML='<div style="border:1.5px dashed #06C755;border-radius:10px;padding:10px;margin-bottom:8px;background:#F4FFF8;">'
+      +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">'
+      +'<span style="font-size:.78rem;font-weight:900;color:#06A34A;">💬 官方 LINE 綁定</span>'
+      +'<span style="font-size:.74rem;font-weight:800;color:'+(bound?'#06A34A':'#999')+';">'+(bound?'✅ 已綁定':'未綁定')+'</span>'
+      +'<button onclick="sitterLineCode(\''+q+'\')" style="padding:4px 10px;border:1.5px solid #06C755;background:#fff;color:#06A34A;border-radius:8px;font-size:.72rem;font-weight:800;cursor:pointer;">'+(bound?'重新綁定':'產生綁定碼')+'</button>'
+      +(bound?'<button onclick="sitterLineUnbind(\''+q+'\')" style="padding:4px 10px;border:1.5px solid #ddd;background:#fff;color:#999;border-radius:8px;font-size:.72rem;cursor:pointer;">解除</button>':'')
+      +'<span id="sm-code-'+q+'" style="font-size:.76rem;font-weight:800;color:#E65100;"></span></div>'
+      +(bound?'<div id="sm-chat-'+q+'" style="margin-top:8px;max-height:170px;overflow-y:auto;background:#fff;border:1px solid #e0e0e0;border-radius:8px;padding:6px;font-size:.76rem;"></div>'
+      +'<div style="display:flex;gap:6px;margin-top:6px;"><input id="sm-msg-in-'+q+'" placeholder="輸入要用官方 LINE 傳給保母的訊息…" onkeydown="if(event.key===\'Enter\')sitterLineSend(\''+q+'\')" style="flex:1;padding:6px 10px;border:1.5px solid #cdeedb;border-radius:8px;font-size:.8rem;">'
+      +'<button onclick="sitterLineSend(\''+q+'\')" style="padding:6px 14px;background:#06C755;color:#fff;border:none;border-radius:8px;font-size:.78rem;font-weight:800;cursor:pointer;">傳送</button>'
+      +'<button onclick="sitterLineChat(\''+q+'\')" style="padding:6px 10px;background:#fff;border:1.5px solid #cdeedb;border-radius:8px;font-size:.74rem;cursor:pointer;">↻</button></div>':'')
+      +'</div>';
+    if(bound) sitterLineChat(q);
+  });
+}
+async function sitterLineCode(q){
+  var name=decodeURIComponent(q);
+  try{
+    var r=await (await fetch(SLINE_API+'/code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name})})).json();
+    if(!r.ok)throw new Error(r.error||'失敗');
+    var el=document.getElementById('sm-code-'+q);
+    if(el)el.innerHTML='請保母加入官方 LINE 後傳送：<b style="font-size:.9rem;background:#FFF3E0;padding:2px 8px;border-radius:6px;">綁定 '+r.code+'</b>';
+  }catch(e){alert('產生綁定碼失敗：'+e.message);}
+}
+async function sitterLineUnbind(q){
+  if(!confirm('確定解除此保母的 LINE 綁定？'))return;
+  await fetch(SLINE_API+'/unbind',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:decodeURIComponent(q)})});
+  loadSitterMgmt();
+}
+async function sitterLineChat(q){
+  var box=document.getElementById('sm-chat-'+q);
+  if(!box)return;
+  try{
+    var arr=await (await fetch(SLINE_API+'/chat?name='+q,{cache:'no-store'})).json();
+    if(!Array.isArray(arr)||!arr.length){box.innerHTML='<div style="color:#aaa;text-align:center;">尚無對話</div>';return;}
+    box.innerHTML=arr.map(function(m){
+      var out=m.dir==='out';
+      return '<div style="display:flex;justify-content:'+(out?'flex-end':'flex-start')+';margin-bottom:4px;"><div style="max-width:80%;padding:5px 9px;border-radius:10px;background:'+(out?'#D7F7E0':'#F1F1F1')+';white-space:pre-wrap;">'
+        +(m.bookId?'<div style="font-size:.66rem;color:#888;">訂單 #'+_sx(m.bookId)+'</div>':'')+_sx(m.text)+'<div style="font-size:.64rem;color:#999;text-align:right;">'+_sFmt(m.ts)+'</div></div></div>';
+    }).join('');
+    box.scrollTop=box.scrollHeight;
+  }catch(e){box.textContent='讀取失敗';}
+}
+async function sitterLineSend(q){
+  var inp=document.getElementById('sm-msg-in-'+q);
+  var text=(inp&&inp.value||'').trim();
+  if(!text)return;
+  try{
+    var r=await (await fetch(SLINE_API+'/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:decodeURIComponent(q),text:text})})).json();
+    if(!r.ok)throw new Error(r.error||'失敗');
+    inp.value='';sitterLineChat(q);
+  }catch(e){alert('傳送失敗：'+e.message);}
+}
+// 訂單下方「保母」鈕：選保母 → 推播案件資訊（可接案／沒空檔）
+async function openSitterAsk(bookId){
+  var old=document.getElementById('sitterAskOv');if(old)old.remove();
+  var ov=document.createElement('div');ov.id='sitterAskOv';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;display:flex;align-items:center;justify-content:center;padding:14px;';
+  ov.innerHTML='<div style="background:#fff;border-radius:16px;max-width:420px;width:100%;max-height:88vh;overflow-y:auto;padding:16px;">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><b style="color:#E8567A;">🧑‍🍼 詢問保母（訂單 #'+_sx(bookId)+'）</b><button onclick="document.getElementById(\'sitterAskOv\').remove()" style="border:none;background:none;font-size:1.2rem;cursor:pointer;">✕</button></div>'
+    +'<div style="font-size:.76rem;color:#888;margin-bottom:10px;">點選保母後，會用官方 LINE 傳送飼主姓名、日期時段、地址、毛孩資訊與備註，保母可按「可接案／沒空檔」。</div>'
+    +'<div id="sitterAskList">載入中…</div><div id="sitterAskReply" style="margin-top:12px;"></div></div>';
+  document.body.appendChild(ov);
+  var names=[],st={};
+  try{var d=await fetch('https://catwoli-api.catwoli6644.workers.dev/sitter_passwords');var rows=await d.json();names=(Array.isArray(rows)?rows:[]).map(function(r){return r.name;}).filter(Boolean);}catch(e){}
+  try{st=await (await fetch(SLINE_API+'/status',{cache:'no-store'})).json();}catch(e){}
+  var list=document.getElementById('sitterAskList');
+  if(!names.length){list.textContent='尚無保母資料';return;}
+  list.innerHTML=names.map(function(n){
+    var ok=!!(st&&st[n]);
+    return '<button '+(ok?'':'disabled ')+'data-n="'+_sx(n)+'" onclick="dispatchSitter(\''+String(bookId).replace(/'/g,'')+'\',this.dataset.n,this)" style="display:flex;justify-content:space-between;width:100%;padding:11px 14px;margin-bottom:8px;border-radius:12px;border:1.5px solid '+(ok?'#06C755':'#ddd')+';background:'+(ok?'#F4FFF8':'#f7f7f7')+';color:'+(ok?'#06A34A':'#aaa')+';font-weight:800;font-size:.88rem;cursor:'+(ok?'pointer':'not-allowed')+';"><span>👤 '+_sx(n)+'</span><span style="font-size:.72rem;">'+(ok?'傳送詢問 ➤':'未綁定 LINE')+'</span></button>';
+  }).join('');
+  try{
+    var ch=await (await fetch(SLINE_API+'/chat?bookId='+encodeURIComponent(bookId),{cache:'no-store'})).json();
+    if(Array.isArray(ch)&&ch.length){
+      document.getElementById('sitterAskReply').innerHTML='<div style="font-size:.78rem;font-weight:900;color:#555;margin-bottom:6px;">📨 此訂單的往來紀錄</div>'
+        +ch.map(function(m){return '<div style="font-size:.76rem;padding:6px 8px;margin-bottom:4px;border-radius:8px;background:'+(m.dir==='out'?'#E8F5E9':'#FFF8E1')+';white-space:pre-wrap;"><b>'+_sx(m.sitter)+(m.dir==='out'?' ← 已發送':' → 回覆')+'</b> <span style="color:#999;">'+_sFmt(m.ts)+'</span><br>'+_sx(m.text)+'</div>';}).join('');
+    }
+  }catch(e){}
+}
+async function dispatchSitter(bookId,name,btn){
+  if(!confirm('要傳送此訂單給「'+name+'」詢問是否可接案嗎？'))return;
+  btn.disabled=true;
+  try{
+    var r=await (await fetch(SLINE_API+'/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,bookId:bookId})})).json();
+    if(!r.ok)throw new Error(r.error||'失敗');
+    btn.querySelector('span:last-child').textContent='✅ 已傳送';
+  }catch(e){alert('傳送失敗：'+e.message);btn.disabled=false;}
+}
+
 // ── 保母資料管理 ──
 async function loadSitterMgmt(){
   var el=document.getElementById('sitterMgmtList');
@@ -5773,12 +5876,14 @@ async function loadSitterMgmt(){
       +'<div style="margin-bottom:8px;"><div style="font-size:.72rem;font-weight:800;color:var(--tl);margin-bottom:3px;">前台簡介</div>'
       +'<textarea id="sm-bio-'+s.name+'" rows="3" style="width:100%;padding:6px 10px;border:1.5px solid var(--pk3);border-radius:8px;font-size:.8rem;resize:vertical;box-sizing:border-box;" placeholder="保母的自我介紹，會顯示在前台...">'+(s.bio||'')+'</textarea>'
       +'</div>'
+      +'<div id="sm-line-'+s.name+'"></div>'
       +'<div style="display:flex;gap:8px;">'
       +'<button data-smname="'+s.name+'" onclick="saveSitterMgmt(this.dataset.smname)" style="padding:6px 16px;background:linear-gradient(135deg,var(--pk),var(--pk2));color:#fff;border:none;border-radius:8px;font-size:.78rem;font-weight:800;cursor:pointer;">💾 儲存</button>'
       +'<span id="sm-msg-'+s.name+'" style="font-size:.74rem;font-weight:800;color:var(--g);align-self:center;"></span>'
       +'</div>'
       +'</div>';
   }).join('');
+  loadSitterLineBoxes(rows.map(function(r){return r.name;}));
 }
 
 async function saveSitterMgmt(name){
@@ -9272,6 +9377,7 @@ function buildOrderCard(bk, sCls, ownerPws){
     +'<button class="oa-btn" style="background:#FFF5F5;border-color:#FFBDBD;color:#E05252;" onclick="deleteOrder(this.dataset.id)" data-id="'+bk.id+'">🗑️ 刪除</button>'
     +'<button class="oa-btn" style="background:#FFF0FA;border-color:#E8A0B4;color:#9D174D;font-weight:900;" onclick="showQuotePDF(this.dataset.id)" data-id="'+bk.id+'">🧾 報價單</button>'
     +'<button class="oa-btn" style="background:#E8F5E9;border-color:#A5D6A7;color:#33691E;font-weight:900;" onclick="showVisitForm(this.dataset.id)" data-id="'+bk.id+'">📝 家訪表</button>'
+    +'<button class="oa-btn" style="background:#E3F7EA;border-color:#06C755;color:#06A34A;font-weight:900;" onclick="openSitterAsk(this.dataset.id)" data-id="'+bk.id+'">🧑‍🍼 保母</button>'
         +'<button class="oa-btn" style="background:#E8F5E9;border-color:#A5D6A7;color:#2E7D32;" onclick="exportOrderPDF(this.dataset.id)" data-id="'+bk.id+'">📄 打包PDF</button>'
       +'<button class="oa-btn" style="background:#FFF0FA;border-color:#F9A8D4;color:#9D174D;font-weight:900;" onclick="openPetQuickFill(this.dataset.id)" data-id="'+bk.id+'">🐾 補齊資料</button>'
     +'<button class="oa-btn" style="background:#FFF8E1;border-color:#FFD54F;color:#8B6000;" onclick="showVisitFillModal(\''+bk.id+'\',\''+encodeURIComponent(bk.ownerPhone||'')+'\')">🏠 補填家訪</button>'
@@ -12390,6 +12496,108 @@ async function removeVisitPhoto(bookId, photoIdx){
   }catch(e){alert('刪除失敗：'+e.message);}
 }
 
+// ══════ 保母 LINE 系統 ══════
+var SLINE_API='https://catwoli-api.catwoli6644.workers.dev/sitter-line';
+function _sx(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function _sFmt(ts){var d=new Date(ts);return (d.getMonth()+1)+'/'+d.getDate()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
+async function loadSitterLineBoxes(names){
+  var st={};
+  try{st=await (await fetch(SLINE_API+'/status',{cache:'no-store'})).json();}catch(e){}
+  (names||[]).forEach(function(n){
+    var box=document.getElementById('sm-line-'+n);
+    if(!box)return;
+    var bound=!!(st&&st[n]&&st[n].bound);
+    var q=encodeURIComponent(n);
+    box.innerHTML='<div style="border:1.5px dashed #06C755;border-radius:10px;padding:10px;margin-bottom:8px;background:#F4FFF8;">'
+      +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">'
+      +'<span style="font-size:.78rem;font-weight:900;color:#06A34A;">💬 官方 LINE 綁定</span>'
+      +'<span style="font-size:.74rem;font-weight:800;color:'+(bound?'#06A34A':'#999')+';">'+(bound?'✅ 已綁定':'未綁定')+'</span>'
+      +'<button onclick="sitterLineCode(\''+q+'\')" style="padding:4px 10px;border:1.5px solid #06C755;background:#fff;color:#06A34A;border-radius:8px;font-size:.72rem;font-weight:800;cursor:pointer;">'+(bound?'重新綁定':'產生綁定碼')+'</button>'
+      +(bound?'<button onclick="sitterLineUnbind(\''+q+'\')" style="padding:4px 10px;border:1.5px solid #ddd;background:#fff;color:#999;border-radius:8px;font-size:.72rem;cursor:pointer;">解除</button>':'')
+      +'<span id="sm-code-'+q+'" style="font-size:.76rem;font-weight:800;color:#E65100;"></span></div>'
+      +(bound?'<div id="sm-chat-'+q+'" style="margin-top:8px;max-height:170px;overflow-y:auto;background:#fff;border:1px solid #e0e0e0;border-radius:8px;padding:6px;font-size:.76rem;"></div>'
+      +'<div style="display:flex;gap:6px;margin-top:6px;"><input id="sm-msg-in-'+q+'" placeholder="輸入要用官方 LINE 傳給保母的訊息…" onkeydown="if(event.key===\'Enter\')sitterLineSend(\''+q+'\')" style="flex:1;padding:6px 10px;border:1.5px solid #cdeedb;border-radius:8px;font-size:.8rem;">'
+      +'<button onclick="sitterLineSend(\''+q+'\')" style="padding:6px 14px;background:#06C755;color:#fff;border:none;border-radius:8px;font-size:.78rem;font-weight:800;cursor:pointer;">傳送</button>'
+      +'<button onclick="sitterLineChat(\''+q+'\')" style="padding:6px 10px;background:#fff;border:1.5px solid #cdeedb;border-radius:8px;font-size:.74rem;cursor:pointer;">↻</button></div>':'')
+      +'</div>';
+    if(bound) sitterLineChat(q);
+  });
+}
+async function sitterLineCode(q){
+  var name=decodeURIComponent(q);
+  try{
+    var r=await (await fetch(SLINE_API+'/code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name})})).json();
+    if(!r.ok)throw new Error(r.error||'失敗');
+    var el=document.getElementById('sm-code-'+q);
+    if(el)el.innerHTML='請保母加入官方 LINE 後傳送：<b style="font-size:.9rem;background:#FFF3E0;padding:2px 8px;border-radius:6px;">綁定 '+r.code+'</b>';
+  }catch(e){alert('產生綁定碼失敗：'+e.message);}
+}
+async function sitterLineUnbind(q){
+  if(!confirm('確定解除此保母的 LINE 綁定？'))return;
+  await fetch(SLINE_API+'/unbind',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:decodeURIComponent(q)})});
+  loadSitterMgmt();
+}
+async function sitterLineChat(q){
+  var box=document.getElementById('sm-chat-'+q);
+  if(!box)return;
+  try{
+    var arr=await (await fetch(SLINE_API+'/chat?name='+q,{cache:'no-store'})).json();
+    if(!Array.isArray(arr)||!arr.length){box.innerHTML='<div style="color:#aaa;text-align:center;">尚無對話</div>';return;}
+    box.innerHTML=arr.map(function(m){
+      var out=m.dir==='out';
+      return '<div style="display:flex;justify-content:'+(out?'flex-end':'flex-start')+';margin-bottom:4px;"><div style="max-width:80%;padding:5px 9px;border-radius:10px;background:'+(out?'#D7F7E0':'#F1F1F1')+';white-space:pre-wrap;">'
+        +(m.bookId?'<div style="font-size:.66rem;color:#888;">訂單 #'+_sx(m.bookId)+'</div>':'')+_sx(m.text)+'<div style="font-size:.64rem;color:#999;text-align:right;">'+_sFmt(m.ts)+'</div></div></div>';
+    }).join('');
+    box.scrollTop=box.scrollHeight;
+  }catch(e){box.textContent='讀取失敗';}
+}
+async function sitterLineSend(q){
+  var inp=document.getElementById('sm-msg-in-'+q);
+  var text=(inp&&inp.value||'').trim();
+  if(!text)return;
+  try{
+    var r=await (await fetch(SLINE_API+'/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:decodeURIComponent(q),text:text})})).json();
+    if(!r.ok)throw new Error(r.error||'失敗');
+    inp.value='';sitterLineChat(q);
+  }catch(e){alert('傳送失敗：'+e.message);}
+}
+// 訂單下方「保母」鈕：選保母 → 推播案件資訊（可接案／沒空檔）
+async function openSitterAsk(bookId){
+  var old=document.getElementById('sitterAskOv');if(old)old.remove();
+  var ov=document.createElement('div');ov.id='sitterAskOv';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;display:flex;align-items:center;justify-content:center;padding:14px;';
+  ov.innerHTML='<div style="background:#fff;border-radius:16px;max-width:420px;width:100%;max-height:88vh;overflow-y:auto;padding:16px;">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><b style="color:#E8567A;">🧑‍🍼 詢問保母（訂單 #'+_sx(bookId)+'）</b><button onclick="document.getElementById(\'sitterAskOv\').remove()" style="border:none;background:none;font-size:1.2rem;cursor:pointer;">✕</button></div>'
+    +'<div style="font-size:.76rem;color:#888;margin-bottom:10px;">點選保母後，會用官方 LINE 傳送飼主姓名、日期時段、地址、毛孩資訊與備註，保母可按「可接案／沒空檔」。</div>'
+    +'<div id="sitterAskList">載入中…</div><div id="sitterAskReply" style="margin-top:12px;"></div></div>';
+  document.body.appendChild(ov);
+  var names=[],st={};
+  try{var d=await fetch('https://catwoli-api.catwoli6644.workers.dev/sitter_passwords');var rows=await d.json();names=(Array.isArray(rows)?rows:[]).map(function(r){return r.name;}).filter(Boolean);}catch(e){}
+  try{st=await (await fetch(SLINE_API+'/status',{cache:'no-store'})).json();}catch(e){}
+  var list=document.getElementById('sitterAskList');
+  if(!names.length){list.textContent='尚無保母資料';return;}
+  list.innerHTML=names.map(function(n){
+    var ok=!!(st&&st[n]);
+    return '<button '+(ok?'':'disabled ')+'data-n="'+_sx(n)+'" onclick="dispatchSitter(\''+String(bookId).replace(/'/g,'')+'\',this.dataset.n,this)" style="display:flex;justify-content:space-between;width:100%;padding:11px 14px;margin-bottom:8px;border-radius:12px;border:1.5px solid '+(ok?'#06C755':'#ddd')+';background:'+(ok?'#F4FFF8':'#f7f7f7')+';color:'+(ok?'#06A34A':'#aaa')+';font-weight:800;font-size:.88rem;cursor:'+(ok?'pointer':'not-allowed')+';"><span>👤 '+_sx(n)+'</span><span style="font-size:.72rem;">'+(ok?'傳送詢問 ➤':'未綁定 LINE')+'</span></button>';
+  }).join('');
+  try{
+    var ch=await (await fetch(SLINE_API+'/chat?bookId='+encodeURIComponent(bookId),{cache:'no-store'})).json();
+    if(Array.isArray(ch)&&ch.length){
+      document.getElementById('sitterAskReply').innerHTML='<div style="font-size:.78rem;font-weight:900;color:#555;margin-bottom:6px;">📨 此訂單的往來紀錄</div>'
+        +ch.map(function(m){return '<div style="font-size:.76rem;padding:6px 8px;margin-bottom:4px;border-radius:8px;background:'+(m.dir==='out'?'#E8F5E9':'#FFF8E1')+';white-space:pre-wrap;"><b>'+_sx(m.sitter)+(m.dir==='out'?' ← 已發送':' → 回覆')+'</b> <span style="color:#999;">'+_sFmt(m.ts)+'</span><br>'+_sx(m.text)+'</div>';}).join('');
+    }
+  }catch(e){}
+}
+async function dispatchSitter(bookId,name,btn){
+  if(!confirm('要傳送此訂單給「'+name+'」詢問是否可接案嗎？'))return;
+  btn.disabled=true;
+  try{
+    var r=await (await fetch(SLINE_API+'/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,bookId:bookId})})).json();
+    if(!r.ok)throw new Error(r.error||'失敗');
+    btn.querySelector('span:last-child').textContent='✅ 已傳送';
+  }catch(e){alert('傳送失敗：'+e.message);btn.disabled=false;}
+}
+
 // ── 保母資料管理 ──
 async function loadSitterMgmt(){
   var el=document.getElementById('sitterMgmtList');
@@ -12413,12 +12621,14 @@ async function loadSitterMgmt(){
       +'<div style="margin-bottom:8px;"><div style="font-size:.72rem;font-weight:800;color:var(--tl);margin-bottom:3px;">前台簡介</div>'
       +'<textarea id="sm-bio-'+s.name+'" rows="3" style="width:100%;padding:6px 10px;border:1.5px solid var(--pk3);border-radius:8px;font-size:.8rem;resize:vertical;box-sizing:border-box;" placeholder="保母的自我介紹，會顯示在前台...">'+(s.bio||'')+'</textarea>'
       +'</div>'
+      +'<div id="sm-line-'+s.name+'"></div>'
       +'<div style="display:flex;gap:8px;">'
       +'<button data-smname="'+s.name+'" onclick="saveSitterMgmt(this.dataset.smname)" style="padding:6px 16px;background:linear-gradient(135deg,var(--pk),var(--pk2));color:#fff;border:none;border-radius:8px;font-size:.78rem;font-weight:800;cursor:pointer;">💾 儲存</button>'
       +'<span id="sm-msg-'+s.name+'" style="font-size:.74rem;font-weight:800;color:var(--g);align-self:center;"></span>'
       +'</div>'
       +'</div>';
   }).join('');
+  loadSitterLineBoxes(rows.map(function(r){return r.name;}));
 }
 
 async function saveSitterMgmt(name){

@@ -3175,10 +3175,21 @@ async function removeAdj(bookId,idx){
 }
 
 // ── OWNER PASSWORD SYSTEM ──
+async function _ownerSiblings(bookId){
+  // 回傳同飼主（姓名＋電話）所有訂單，最新的在前
+  const all=await getB();
+  const me=all.find(x=>String(x.id)===String(bookId));
+  if(!me)return [];
+  const dg=x=>String(x||'').replace(/\D/g,'');
+  const key=x=>String(x.ownerName||'').trim()+'|'+dg(x.ownerPhone);
+  return all.filter(x=>key(x)===key(me)).sort((a,z)=>(new Date(z.ts||0)-new Date(a.ts||0))||(Number(z.id)-Number(a.id)));
+}
 async function openGenPw(bookId){
   document.getElementById('genPwBookId').value=bookId;
   const pws=await getOwnerPws();
-  document.getElementById('genPwDisplay').value=pws[bookId]||pws[String(bookId)]||pws[parseInt(bookId)]||genPw();
+  let cur=pws[bookId]||pws[String(bookId)]||pws[parseInt(bookId)];
+  if(!cur){try{const sib=await _ownerSiblings(bookId);for(const x of sib){const v=pws[x.id]||pws[String(x.id)];if(v){cur=v;break;}}}catch(e){}}
+  document.getElementById('genPwDisplay').value=cur||genPw();
   document.getElementById('genPwMod').classList.add('show');
 }
 function genPw(){
@@ -3204,7 +3215,19 @@ async function saveOwnerPw(){
   const pw=document.getElementById('genPwDisplay').value.replace(/[^0-9a-zA-Z]/g,'');
   if(!pw){alert('請輸入密碼');return;}
   await dbSetOwnerPw(id,pw);
+  // 同飼主（姓名＋電話）：把新密碼放到最新一張訂單，其餘舊密碼刪除，密碼總覽才會顯示新密碼
+  try{
+    const sib=await _ownerSiblings(id);
+    if(sib.length>1){
+      const newest=sib[0];
+      if(String(newest.id)!==String(id)) await dbSetOwnerPw(String(newest.id),pw);
+      for(let i=1;i<sib.length;i++){
+        try{await fetch('https://catwoli-api.catwoli6644.workers.dev/owner_passwords?book_id='+encodeURIComponent(String(sib[i].id)),{method:'DELETE'});}catch(e){}
+      }
+    }
+  }catch(e){console.warn('[密碼同步]',e.message);}
   clearPwCache();closeM('genPwMod');refreshAll();
+  try{renderOwners();}catch(e){}
   alert('✅ 會員密碼已儲存：'+pw+'\n請告知飼主登入毛孩爸媽專區輸入此密碼');
 }
 
@@ -10335,10 +10358,21 @@ async function removeAdj(bookId,idx){
 }
 
 // ── OWNER PASSWORD SYSTEM ──
+async function _ownerSiblings(bookId){
+  // 回傳同飼主（姓名＋電話）所有訂單，最新的在前
+  const all=await getB();
+  const me=all.find(x=>String(x.id)===String(bookId));
+  if(!me)return [];
+  const dg=x=>String(x||'').replace(/\D/g,'');
+  const key=x=>String(x.ownerName||'').trim()+'|'+dg(x.ownerPhone);
+  return all.filter(x=>key(x)===key(me)).sort((a,z)=>(new Date(z.ts||0)-new Date(a.ts||0))||(Number(z.id)-Number(a.id)));
+}
 async function openGenPw(bookId){
   document.getElementById('genPwBookId').value=bookId;
   const pws=await getOwnerPws();
-  document.getElementById('genPwDisplay').value=pws[bookId]||pws[String(bookId)]||pws[parseInt(bookId)]||genPw();
+  let cur=pws[bookId]||pws[String(bookId)]||pws[parseInt(bookId)];
+  if(!cur){try{const sib=await _ownerSiblings(bookId);for(const x of sib){const v=pws[x.id]||pws[String(x.id)];if(v){cur=v;break;}}}catch(e){}}
+  document.getElementById('genPwDisplay').value=cur||genPw();
   document.getElementById('genPwMod').classList.add('show');
 }
 function genPw(){
@@ -10364,7 +10398,19 @@ async function saveOwnerPw(){
   const pw=document.getElementById('genPwDisplay').value.replace(/[^0-9a-zA-Z]/g,'');
   if(!pw){alert('請輸入密碼');return;}
   await dbSetOwnerPw(id,pw);
+  // 同飼主（姓名＋電話）：把新密碼放到最新一張訂單，其餘舊密碼刪除，密碼總覽才會顯示新密碼
+  try{
+    const sib=await _ownerSiblings(id);
+    if(sib.length>1){
+      const newest=sib[0];
+      if(String(newest.id)!==String(id)) await dbSetOwnerPw(String(newest.id),pw);
+      for(let i=1;i<sib.length;i++){
+        try{await fetch('https://catwoli-api.catwoli6644.workers.dev/owner_passwords?book_id='+encodeURIComponent(String(sib[i].id)),{method:'DELETE'});}catch(e){}
+      }
+    }
+  }catch(e){console.warn('[密碼同步]',e.message);}
   clearPwCache();closeM('genPwMod');refreshAll();
+  try{renderOwners();}catch(e){}
   alert('✅ 會員密碼已儲存：'+pw+'\n請告知飼主登入毛孩爸媽專區輸入此密碼');
 }
 

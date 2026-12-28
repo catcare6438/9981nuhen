@@ -861,7 +861,6 @@ function dbRowToOrder(r){
               <div id="sitterChips" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;"></div>
               <div id="sitterMgmtList" style="display:flex;flex-direction:column;gap:10px;"></div>
             </div>
-            <div class="owner-grid" id="ownerGrid"></div>
           </div>
         </div>
       </div>
@@ -907,21 +906,8 @@ function dbRowToOrder(r){
             <button class="btn btn-pk btn-sm" onclick="refreshPasswords()">🔄 重整</button>
           </div>
           <div class="panel-body">
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
-              <div>
-                <div style="font-family:'Nunito',sans-serif;font-weight:900;color:var(--pk);margin-bottom:12px;font-size:.9rem;">👩 保母密碼</div>
-                <div id="allSitterPws"></div>
-              </div>
-              <div>
-                <div style="font-family:'Nunito',sans-serif;font-weight:900;color:var(--pk);margin-bottom:12px;font-size:.9rem;">🏠 飼主會員密碼</div>
-                <div id="allOwnerPws"></div>
-              </div>
-            </div>
-            <!-- Sitter pw change log -->
-            <div style="margin-top:20px;padding-top:16px;border-top:2px dashed var(--pk3);">
-              <div style="font-family:'Nunito',sans-serif;font-weight:800;color:var(--pk);margin-bottom:10px;">📝 保母密碼變更紀錄</div>
-              <div id="pwChangeLog"></div>
-            </div>
+            <div style="font-family:'Nunito',sans-serif;font-weight:900;color:var(--pk);margin-bottom:12px;font-size:.9rem;">🏠 飼主會員密碼</div>
+            <div class="owner-grid" id="ownerGrid"></div>
           </div>
         </div>
 
@@ -4189,47 +4175,7 @@ async function deleteRev(id){
 
 // ── PASSWORD OVERVIEW ──
 async function renderPasswords(){
-  // ── 保母密碼（從 Neon 讀，只顯示）──
-  const sitterEl=document.getElementById('allSitterPws');
-  if(sitterEl){
-    try{
-      var sRes=await fetch('https://catwoli-api.catwoli6644.workers.dev/sitter_passwords');
-      var sData=await sRes.json();
-      if(Array.isArray(sData)&&sData.length){
-        sitterEl.innerHTML=sData.map(function(r){
-          return '<div style="background:#fff;border:2px solid var(--pk3);border-radius:10px;padding:10px 14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">'
-            +'<span>🐾 <strong>'+r.name+'</strong></span>'
-            +'<span style="font-family:monospace;background:var(--pk4);padding:3px 10px;border-radius:6px;letter-spacing:2px;">'+r.password+'</span>'
-            +'</div>';
-        }).join('');
-      } else {
-        sitterEl.innerHTML='<div style="color:var(--tl);font-size:.84rem;">尚無保母密碼資料</div>';
-      }
-    }catch(e){
-      sitterEl.innerHTML='<div style="color:var(--r);">讀取失敗：'+e.message+'</div>';
-    }
-  }
-
-  // ── 飼主密碼（只顯示，不可修改）──
-  const ownerPws=await dbGetOwnerPws();
-  const bookings=await getB();
-  const ownerEl=document.getElementById('allOwnerPws');
-  if(ownerEl){
-    const entries=Object.entries(ownerPws);
-    if(!entries.length){ownerEl.innerHTML='<div style="color:var(--tl);font-size:.84rem;">尚無飼主會員密碼</div>';return;}
-    ownerEl.innerHTML=entries.map(function(entry){
-      var bookId=entry[0], pw=entry[1];
-      var bk=bookings.find(function(b){return String(b.id)===String(bookId);});
-      return '<div style="background:#fff;border:2px solid var(--pk3);border-radius:10px;padding:10px 14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">'
-        +'<span style="font-size:.84rem;font-weight:700;">'+(bk?bk.ownerName:'飼主')+'</span>'
-        +'<span style="font-family:monospace;background:var(--pk4);padding:3px 10px;border-radius:6px;letter-spacing:3px;font-size:.9rem;">'+pw+'</span>'
-        +'</div>';
-    }).join('');
-  }
-
-  // ── 移除舊 log 區 ──
-  const logEl=document.getElementById('pwChangeLog');
-  if(logEl) logEl.innerHTML='';
+  await renderOwners();
 }
 function refreshPasswords(){renderPasswords();}
 
@@ -8528,7 +8474,6 @@ function dbRowToOrder(r){
               <div id="sitterChips" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;"></div>
               <div id="sitterMgmtList" style="display:flex;flex-direction:column;gap:10px;"></div>
             </div>
-            <div class="owner-grid" id="ownerGrid"></div>
           </div>
         </div>
       </div>
@@ -8565,21 +8510,8 @@ function dbRowToOrder(r){
             <button class="btn btn-pk btn-sm" onclick="refreshPasswords()">🔄 重整</button>
           </div>
           <div class="panel-body">
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
-              <div>
-                <div style="font-family:'Nunito',sans-serif;font-weight:900;color:var(--pk);margin-bottom:12px;font-size:.9rem;">👩 保母密碼</div>
-                <div id="allSitterPws"></div>
-              </div>
-              <div>
-                <div style="font-family:'Nunito',sans-serif;font-weight:900;color:var(--pk);margin-bottom:12px;font-size:.9rem;">🏠 飼主會員密碼</div>
-                <div id="allOwnerPws"></div>
-              </div>
-            </div>
-            <!-- Sitter pw change log -->
-            <div style="margin-top:20px;padding-top:16px;border-top:2px dashed var(--pk3);">
-              <div style="font-family:'Nunito',sans-serif;font-weight:800;color:var(--pk);margin-bottom:10px;">📝 保母密碼變更紀錄</div>
-              <div id="pwChangeLog"></div>
-            </div>
+            <div style="font-family:'Nunito',sans-serif;font-weight:900;color:var(--pk);margin-bottom:12px;font-size:.9rem;">🏠 飼主會員密碼</div>
+            <div class="owner-grid" id="ownerGrid"></div>
           </div>
         </div>
 
@@ -11338,47 +11270,7 @@ async function deleteRev(id){
 
 // ── PASSWORD OVERVIEW ──
 async function renderPasswords(){
-  // ── 保母密碼（從 Neon 讀，只顯示）──
-  const sitterEl=document.getElementById('allSitterPws');
-  if(sitterEl){
-    try{
-      var sRes=await fetch('https://catwoli-api.catwoli6644.workers.dev/sitter_passwords');
-      var sData=await sRes.json();
-      if(Array.isArray(sData)&&sData.length){
-        sitterEl.innerHTML=sData.map(function(r){
-          return '<div style="background:#fff;border:2px solid var(--pk3);border-radius:10px;padding:10px 14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">'
-            +'<span>🐾 <strong>'+r.name+'</strong></span>'
-            +'<span style="font-family:monospace;background:var(--pk4);padding:3px 10px;border-radius:6px;letter-spacing:2px;">'+r.password+'</span>'
-            +'</div>';
-        }).join('');
-      } else {
-        sitterEl.innerHTML='<div style="color:var(--tl);font-size:.84rem;">尚無保母密碼資料</div>';
-      }
-    }catch(e){
-      sitterEl.innerHTML='<div style="color:var(--r);">讀取失敗：'+e.message+'</div>';
-    }
-  }
-
-  // ── 飼主密碼（只顯示，不可修改）──
-  const ownerPws=await dbGetOwnerPws();
-  const bookings=await getB();
-  const ownerEl=document.getElementById('allOwnerPws');
-  if(ownerEl){
-    const entries=Object.entries(ownerPws);
-    if(!entries.length){ownerEl.innerHTML='<div style="color:var(--tl);font-size:.84rem;">尚無飼主會員密碼</div>';return;}
-    ownerEl.innerHTML=entries.map(function(entry){
-      var bookId=entry[0], pw=entry[1];
-      var bk=bookings.find(function(b){return String(b.id)===String(bookId);});
-      return '<div style="background:#fff;border:2px solid var(--pk3);border-radius:10px;padding:10px 14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">'
-        +'<span style="font-size:.84rem;font-weight:700;">'+(bk?bk.ownerName:'飼主')+'</span>'
-        +'<span style="font-family:monospace;background:var(--pk4);padding:3px 10px;border-radius:6px;letter-spacing:3px;font-size:.9rem;">'+pw+'</span>'
-        +'</div>';
-    }).join('');
-  }
-
-  // ── 移除舊 log 區 ──
-  const logEl=document.getElementById('pwChangeLog');
-  if(logEl) logEl.innerHTML='';
+  await renderOwners();
 }
 function refreshPasswords(){renderPasswords();}
 

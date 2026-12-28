@@ -787,15 +787,12 @@ function dbRowToOrder(r){
       </label>
       <!-- 影片上傳 -->
       <div style="margin-top:14px;">
-        <div style="font-size:.76rem;font-weight:800;color:var(--tl);margin-bottom:6px;">🎬 影片分享（選填）</div>
-        <label style="display:flex;align-items:center;gap:10px;background:#fff;border:2px dashed var(--pk3);border-radius:12px;padding:14px;cursor:pointer;transition:border .2s;" onmouseenter="this.style.borderColor='var(--pk)'" onmouseleave="this.style.borderColor='var(--pk3)'">
-          <span style="font-size:2rem;">🎥</span>
-          <div>
-            <div style="font-size:.82rem;font-weight:700;color:var(--t);">一鍵上傳影片</div>
-            <div style="font-size:.7rem;color:var(--tl);">MP4 / MOV，可多選</div>
-          </div>
-          <input type="file" accept="video/*" multiple style="display:none;" onchange="loadReportVideo(this)">
-        </label>
+        <div style="font-size:.76rem;font-weight:800;color:var(--tl);margin-bottom:6px;">🎬 影片分享（YouTube 連結，選填）</div>
+        <div style="display:flex;gap:6px;">
+          <input id="ytLinkIn" type="url" placeholder="貼上 YouTube 影片連結（youtu.be/… 或 youtube.com/watch?v=…）" onkeydown="if(event.key==='Enter'){event.preventDefault();addYtLink();}" style="flex:1;padding:10px 12px;border:1.5px solid var(--pk3);border-radius:10px;font-size:.82rem;font-family:inherit;outline:none;min-width:0;">
+          <button type="button" onclick="addYtLink()" style="padding:10px 14px;background:var(--pk);color:#fff;border:none;border-radius:10px;font-size:.8rem;font-weight:800;cursor:pointer;white-space:nowrap;">＋ 加入</button>
+        </div>
+        <div style="font-size:.68rem;color:var(--tl);margin-top:4px;">可加入多支；家長端會直接在頁面內播放</div>
         <div id="videoPreviewWrap" style="display:none;margin-top:8px;">
           <!-- 動態影片列表由 renderVideoPreviewList() 填入 -->
         </div>
@@ -2399,33 +2396,14 @@ async function openEditReport(ts){
   var existingVideos=_r.videos&&_r.videos.length?_r.videos:(_r.videoDataUrl||_r.videoDataURL?[_r.videoDataUrl||_r.videoDataURL]:[]);
   window._erVideos=existingVideos.map(function(url,i){return {dataUrl:url,name:'影片'+(i+1),size:0};});
   window._erVideo=existingVideos[0]||'';
-  window.erLoadVideo=async function(input){
-    var files=Array.from(input.files);
-    if(!files.length) return;
-    input.value='';
+  window.erAddYt=function(){
+    var inp=document.getElementById('er-yt-in');
+    var u=(inp&&inp.value||'').trim();
+    if(!u)return;
+    if(!ytIdOf(u)){alert('請貼上有效的 YouTube 連結');return;}
     window._erVideos=window._erVideos||[];
-    var wrap=document.getElementById('er-video-wrap');
-    for(var fi=0;fi<files.length;fi++){
-      var file=files[fi];
-      var mb=file.size/1024/1024;
-      var pid='erv-'+Date.now()+'-'+fi;
-      if(wrap){
-        wrap.style.display='block';
-        wrap.insertAdjacentHTML('beforeend',
-          '<div id="'+pid+'" style="padding:8px;background:var(--pk4);border-radius:8px;margin-bottom:6px;font-size:.8rem;">⏳ 上傳中：'+file.name+' ('+mb.toFixed(1)+'MB)...</div>'
-        );
-      }
-      try{
-        var url=await uploadVideoToR2(file, null);
-        window._erVideos.push({dataUrl:url,name:file.name,size:file.size});
-        var el=document.getElementById(pid);
-        if(el) el.remove();
-        erRenderVideos();
-      }catch(e){
-        var el2=document.getElementById(pid);
-        if(el2) el2.innerHTML='<span style="color:#E05252;">❌ '+file.name+'：'+e.message+'</span>';
-      }
-    }
+    window._erVideos.push({dataUrl:u,name:'YouTube',size:0});
+    inp.value='';erRenderVideos();
   };
   window.erRemoveVideoItem=function(i){
     if(window._erVideos) window._erVideos.splice(i,1);
@@ -2435,16 +2413,9 @@ async function openEditReport(ts){
     var wrap=document.getElementById('er-video-wrap');
     if(!wrap)return;
     var list=window._erVideos||[];
-    if(!list.length){wrap.style.display='none';return;}
+    if(!list.length){wrap.style.display='none';wrap.innerHTML='';return;}
     wrap.style.display='block';
-    wrap.innerHTML=list.map(function(v,i){
-      return '<div style="margin-bottom:8px;background:#f9f9f9;border:1.5px solid var(--pk3);border-radius:10px;padding:8px;">'
-        +'<video controls style="width:100%;border-radius:8px;max-height:150px;" src="'+v.dataUrl+'"></video>'
-        +'<div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">'
-        +'<span style="font-size:.72rem;color:var(--tl);">'+v.name+' ('+Math.round(v.size/1024)+'KB)</span>'
-        +'<button onclick="erRemoveVideoItem('+i+')" style="color:#E05252;background:none;border:none;cursor:pointer;font-size:.74rem;text-decoration:underline;">✕ 移除</button>'
-        +'</div></div>';
-    }).join('');
+    wrap.innerHTML=list.map(function(v,i){return ytChip(v,i,'erRemoveVideoItem');}).join('');
   };
   window.erRemoveVideo=function(){window._erVideos=[];window._erVideo='';erRenderVideos&&erRenderVideos();};
   window.erUpdateVideoPreview=function(blobUrl){
@@ -2473,7 +2444,7 @@ async function openEditReport(ts){
     // Video section
     +'<div style="margin-bottom:10px;"><div style="font-size:.74rem;font-weight:800;color:var(--tl);margin-bottom:6px;">🎬 影片</div>'
     +'<div id="er-video-wrap" style="display:'+(existingVideos.length?'block':'none')+';margin-bottom:8px;"></div>'
-    +'<label style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;background:var(--pk4);border:1.5px dashed var(--pk3);border-radius:8px;cursor:pointer;font-size:.8rem;font-weight:800;color:var(--pk);">🎥 上傳影片（可多選）<input type="file" accept="video/*" multiple style="display:none;" onchange="erLoadVideo(this)"></label></div>'
+    +'<div style="display:flex;gap:6px;"><input id="er-yt-in" type="url" placeholder="貼上 YouTube 影片連結" style="flex:1;min-width:0;padding:8px 10px;border:1.5px solid var(--pk3);border-radius:8px;font-size:.8rem;"><button type="button" onclick="erAddYt()" style="padding:8px 12px;background:var(--pk);color:#fff;border:none;border-radius:8px;font-size:.78rem;font-weight:800;cursor:pointer;">＋ 加入</button></div></div>'
     +'<div id="er-msg" style="font-size:.76rem;color:var(--g);font-weight:800;min-height:1.2em;"></div>';
 
   document.getElementById('editRepContent').innerHTML=html;
@@ -3197,19 +3168,30 @@ async function loadReportVideo(input){
   }
 }
 
+function ytIdOf(u){var m=String(u||'').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([A-Za-z0-9_-]{11})/);return m?m[1]:'';}
+function ytChip(v,i,rm){
+  var id=ytIdOf(v.dataUrl);
+  return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;background:#fff;border:1.5px solid var(--pk3);border-radius:10px;padding:6px;">'
+    +(id?'<img src="https://img.youtube.com/vi/'+id+'/mqdefault.jpg" style="width:84px;height:48px;object-fit:cover;border-radius:6px;">':'<span style="font-size:1.4rem;">🎬</span>')
+    +'<div style="flex:1;min-width:0;font-size:.72rem;color:var(--tl);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+v.dataUrl+'</div>'
+    +'<button type="button" onclick="'+rm+'('+i+')" style="color:#E05252;background:none;border:none;cursor:pointer;font-size:.74rem;text-decoration:underline;white-space:nowrap;">✕ 移除</button></div>';
+}
 function renderVideoPreviewList(){
   const wrap=document.getElementById('videoPreviewWrap');
   if(!wrap)return;
-  if(!reportVideos.length){wrap.style.display='none';return;}
+  if(!reportVideos.length){wrap.style.display='none';wrap.innerHTML='';return;}
   wrap.style.display='block';
-  wrap.innerHTML=reportVideos.map(function(v,i){
-    return '<div style="margin-bottom:8px;background:#fff;border:1.5px solid var(--pk3);border-radius:10px;padding:8px;">'
-      +'<video controls style="width:100%;border-radius:8px;max-height:160px;" src="'+v.dataUrl+'"></video>'
-      +'<div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;font-size:.74rem;">'
-      +'<span style="color:var(--tl);">'+v.name+' ('+Math.round(v.size/1024)+'KB)</span>'
-      +'<button onclick="removeReportVideo('+i+')" style="color:var(--r);background:none;border:none;cursor:pointer;font-size:.74rem;text-decoration:underline;">✕ 移除</button>'
-      +'</div></div>';
-  }).join('');
+  wrap.innerHTML=reportVideos.map(function(v,i){return ytChip(v,i,'removeReportVideo');}).join('');
+}
+function addYtLink(){
+  var inp=document.getElementById('ytLinkIn');
+  var u=(inp&&inp.value||'').trim();
+  if(!u)return;
+  if(!ytIdOf(u)){alert('請貼上有效的 YouTube 連結');return;}
+  if(reportVideos.some(function(v){return v.dataUrl===u;})){inp.value='';return;}
+  reportVideos.push({dataUrl:u,name:'YouTube',size:0});
+  inp.value='';
+  renderVideoPreviewList();
 }
 
 function removeReportVideo(idx){

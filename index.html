@@ -1751,13 +1751,17 @@ async function submitBook(){
   };
   try{
     await dbInsertOrder(b);
-    // 再次預約：把舊密碼複製到新訂單的 owner_passwords
-    if(window._reBookOwnerPw&&b.id){
-      fetch('https://catwoli-api.catwoli6644.workers.dev/owner_passwords',{
-        method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({book_id:String(b.id),password:window._reBookOwnerPw})
-      }).catch(function(e){console.warn('[reBook] 密碼複製失敗:',e.message);});
-    }
+    // 毛孩爸媽登入密碼：再次預約沿用上一單密碼；新客戶自動用電話末四碼
+    try{
+      var _pwDigits=String(phone||'').replace(/\D/g,'');
+      var _autoPw=window._reBookOwnerPw||''; // 新客戶不立刻給密碼，待後台確認訂單後才產生（電話末五碼）
+      if(_autoPw&&b.id){
+        await fetch('https://catwoli-api.catwoli6644.workers.dev/owner_passwords?_upsert=1&_conflict=book_id',{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({book_id:String(b.id),password:String(_autoPw)})
+        });
+      }
+    }catch(e){console.warn('[owner_pw] 設定密碼失敗:',e.message);}
     sendNewOrderNotify(b).catch(()=>{});
     // 標記優惠券已使用（只能用一次）
     if(validCoupon){

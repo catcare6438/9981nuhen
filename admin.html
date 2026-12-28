@@ -1723,6 +1723,7 @@ function calcBForSitter(b, sitterName){
   const mySessions=assigns.filter(function(a){return a.sitter===sitterName;}).length||
     (b.dateSlotData&&b.dateSlotData.length?b.dateSlotData.reduce(function(s,d){return s+(d.slots||[]).length;},0):((b.days||0)*(b.tpd||1)))||0;
   var pfSitter=(_siteSettings&&(_siteSettings.pet_fees_sitter||_siteSettings.pet_extra_fees))||{};
+  pfSitter=Object.assign({},pfSitter,((_siteSettings&&_siteSettings.sitter_rates)||{})[sitterName]||{}); // 個別保母費率
   var svcRate=Number(pfSitter.svcRate||200);
   var svcTotal=svcRate*mySessions;
   var ADDON_P=(function(){var r={餵藥:50,點藥:50,擦藥:50,舒緩按摩:100,剪指甲:80,協助排便導尿:80,收信:30,澆花:30,倒垃圾:50,'倒垃圾(每天)':50,'倒垃圾(單次)':30};((_siteSettings&&_siteSettings.addon_prices)||[]).forEach(function(a){if(a.key&&a.price)r[a.key]=Number(a.price)||r[a.key]||0;});return r;})();
@@ -1959,6 +1960,7 @@ async function renderOrders(){
   var activeB=allB.filter(function(x){return x.status!=='已完成';});
 
   if(curFilter)activeB=activeB.filter(x=>x.status===curFilter);
+  else activeB=activeB.filter(function(x){return x.status!=='已取消';}); // 「全部」不含已取消，移至已取消分頁
 
   // 未完成：依下單日期排序（ts 欄位，舊到新或新到舊都可，這裡新到舊）
   activeB.sort(function(a,z){
@@ -3202,20 +3204,26 @@ async function renderOwnerPwSummary(){
   if(!el)return;
   const pws=await getOwnerPws();
   const allO=await getB();
-  const b=allO.filter(x=>x.status==='已確認'||x.status==='已完成');
-  if(!b.length){el.innerHTML='<span style="font-size:.8rem;color:var(--tl);">尚無飼主會員密碼</span>';return;}
-  el.innerHTML=b.map(bk=>{
+  const b=allO.filter(x=>x.status==='已確認'||x.status==='已完成'||x.status==='接案中');
+  // 依飼主（電話，無電話用姓名）整合，同一位飼主只顯示一張
+  const groups={};
+  b.forEach(bk=>{
     const pw=pws[bk.id]||pws[String(bk.id)]||pws[Number(bk.id)];
-    if(!pw)return '';
-    return `<div style="background:#fff;border:2px solid var(--b2);border-radius:10px;padding:8px 12px;">
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-        <span>🏠 <strong>${bk.ownerName}</strong></span>
-        <span style="font-family:monospace;background:var(--b2);padding:3px 10px;border-radius:6px;letter-spacing:3px;font-size:.88rem;">${pw}</span>
-        <button onclick="openGenPw(${bk.id})" style="padding:3px 8px;border:1px solid var(--b);border-radius:6px;font-size:.68rem;cursor:pointer;background:#fff;color:var(--b);font-weight:700;">修改</button>
-      </div>
-    </div>`;
-  }).filter(Boolean).join('');
-  if(!el.innerHTML)el.innerHTML='<span style="font-size:.8rem;color:var(--tl);">尚無已指派密碼的飼主</span>';
+    if(!pw)return;
+    const key=String(bk.ownerPhone||'').replace(/\D/g,'')||bk.ownerName;
+    const g=groups[key]||(groups[key]={name:bk.ownerName,pws:[],ids:[]});
+    if(g.pws.indexOf(String(pw))<0)g.pws.push(String(pw));
+    g.ids.push(bk.id);
+  });
+  const list=Object.keys(groups).map(k=>groups[k]);
+  if(!list.length){el.innerHTML='<span style="font-size:.8rem;color:var(--tl);">尚無已指派密碼的飼主</span>';return;}
+  el.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;font-size:.78rem;max-height:210px;overflow-y:auto;';
+  el.innerHTML=list.map(g=>`<div style="background:#fff;border:1.5px solid var(--b2);border-radius:8px;padding:5px 8px;display:flex;align-items:center;gap:6px;justify-content:space-between;">
+      <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🏠 <strong>${g.name}</strong></span>
+      <span style="display:flex;align-items:center;gap:5px;">
+        <span style="font-family:monospace;background:var(--b2);padding:1px 7px;border-radius:5px;letter-spacing:1px;">${g.pws.join(' / ')}</span>
+        <button onclick="openGenPw(${g.ids[g.ids.length-1]})" style="padding:1px 6px;border:1px solid var(--b);border-radius:5px;font-size:.64rem;cursor:pointer;background:#fff;color:var(--b);font-weight:700;">修改</button>
+      </span></div>`).join('');
 }
 async function renderSitterPwStatus(){
   const el=document.getElementById('sitterPwStatus');
@@ -3315,6 +3323,7 @@ async function renderSalary(){
     var sessions=getMySessionsAdmin(bk,sitterName)||((bk.days||1)*(bk.tpd||1));
     // ── 服務費率：逐日核對假日（與保母端 calcSitterSalary 一致）──
     var pfSitter=(_siteSettings&&(_siteSettings.pet_fees_sitter||_siteSettings.pet_extra_fees))||{};
+    pfSitter=Object.assign({},pfSitter,((_siteSettings&&_siteSettings.sitter_rates)||{})[sitterName]||{}); // 個別保母費率
     var dayRate=Number(pfSitter.svcRate||pfSitter.rate||200);
     var holRate=Number(pfSitter.holRate||pfSitter.svcRate||300);
     var cnyRate=Number(pfSitter.cnyRate||pfSitter.holRate||pfSitter.svcRate||350);
@@ -5898,6 +5907,27 @@ async function dispatchSitter(bookId,name,btn){
   }catch(e){alert('傳送失敗：'+e.message);btn.disabled=false;}
 }
 
+function _rateIn(name,k,label){
+  var r=((_siteSettings&&_siteSettings.sitter_rates)||{})[name]||{};
+  var g=(_siteSettings&&_siteSettings.pet_fees_sitter)||{};
+  var def={svc:g.svcRate,hol:g.holRate,cny:g.cnyRate}[k];
+  var v=r[k+'Rate'];
+  return '<div><div style="font-size:.68rem;font-weight:800;color:var(--tl);margin-bottom:2px;">'+label+'</div><input type="number" min="0" id="sm-r-'+k+'-'+name+'" value="'+(v==null||v===''?'':v)+'" placeholder="'+(def!=null?'預設 '+def:'預設')+'" style="width:100%;padding:5px 8px;border:1.5px solid #FFD9B3;border-radius:8px;font-size:.8rem;box-sizing:border-box;"></div>';
+}
+async function saveSitterRates(name){
+  var msg=document.getElementById('sm-rate-msg-'+name);
+  var all=Object.assign({},(_siteSettings&&_siteSettings.sitter_rates)||{});
+  var o={};
+  [['svc','svcRate'],['hol','holRate'],['cny','cnyRate']].forEach(function(p){
+    var v=document.getElementById('sm-r-'+p[0]+'-'+name).value.trim();
+    if(v!==''&&!isNaN(Number(v)))o[p[1]]=Number(v);
+  });
+  if(Object.keys(o).length)all[name]=o;else delete all[name];
+  try{
+    await saveSiteSetting('sitter_rates',all);
+    if(msg){msg.textContent='✅ 已儲存';setTimeout(function(){msg.textContent='';},2000);}
+  }catch(e){if(msg){msg.style.color='red';msg.textContent='❌ '+e.message;}}
+}
 // ── 保母資料管理 ──
 async function loadSitterMgmt(){
   var el=document.getElementById('sitterMgmtList');
@@ -5921,6 +5951,12 @@ async function loadSitterMgmt(){
       +'<div style="margin-bottom:8px;"><div style="font-size:.72rem;font-weight:800;color:var(--tl);margin-bottom:3px;">前台簡介</div>'
       +'<textarea id="sm-bio-'+s.name+'" rows="3" style="width:100%;padding:6px 10px;border:1.5px solid var(--pk3);border-radius:8px;font-size:.8rem;resize:vertical;box-sizing:border-box;" placeholder="保母的自我介紹，會顯示在前台...">'+(s.bio||'')+'</textarea>'
       +'</div>'
+      +'<div style="background:#FFF8F0;border:1.5px solid #FFD9B3;border-radius:10px;padding:8px 10px;margin-bottom:8px;">'
+      +'<div style="font-size:.74rem;font-weight:900;color:#E65100;margin-bottom:6px;">💰 個別服務費（每次，留空＝使用全站預設）</div>'
+      +'<div style="display:grid;grid-template-columns:repeat(3,1fr) auto;gap:6px;align-items:end;">'
+      +_rateIn(s.name,'svc','平日')+_rateIn(s.name,'hol','連假')+_rateIn(s.name,'cny','過年')
+      +'<button onclick="saveSitterRates(decodeURIComponent(\''+encodeURIComponent(s.name)+'\'))" style="padding:6px 12px;background:#FF9800;color:#fff;border:none;border-radius:8px;font-size:.74rem;font-weight:800;cursor:pointer;">儲存費率</button>'
+      +'</div><span id="sm-rate-msg-'+s.name+'" style="font-size:.72rem;font-weight:800;color:var(--g);"></span></div>'
       +'<div id="sm-line-'+s.name+'"></div>'
       +'<div style="display:flex;gap:8px;">'
       +'<button data-smname="'+s.name+'" onclick="saveSitterMgmt(this.dataset.smname)" style="padding:6px 16px;background:linear-gradient(135deg,var(--pk),var(--pk2));color:#fff;border:none;border-radius:8px;font-size:.78rem;font-weight:800;cursor:pointer;">💾 儲存</button>'
@@ -9104,6 +9140,7 @@ function calcBForSitter(b, sitterName){
   const mySessions=assigns.filter(function(a){return a.sitter===sitterName;}).length||
     (b.dateSlotData&&b.dateSlotData.length?b.dateSlotData.reduce(function(s,d){return s+(d.slots||[]).length;},0):((b.days||0)*(b.tpd||1)))||0;
   var pfSitter=(_siteSettings&&(_siteSettings.pet_fees_sitter||_siteSettings.pet_extra_fees))||{};
+  pfSitter=Object.assign({},pfSitter,((_siteSettings&&_siteSettings.sitter_rates)||{})[sitterName]||{}); // 個別保母費率
   var svcRate=Number(pfSitter.svcRate||200);
   var svcTotal=svcRate*mySessions;
   var ADDON_P=(function(){var r={餵藥:50,點藥:50,擦藥:50,舒緩按摩:100,剪指甲:80,協助排便導尿:80,收信:30,澆花:30,倒垃圾:50,'倒垃圾(每天)':50,'倒垃圾(單次)':30};((_siteSettings&&_siteSettings.addon_prices)||[]).forEach(function(a){if(a.key&&a.price)r[a.key]=Number(a.price)||r[a.key]||0;});return r;})();
@@ -9166,6 +9203,7 @@ async function renderOrders(){
   var activeB=allB.filter(function(x){return x.status!=='已完成';});
 
   if(curFilter)activeB=activeB.filter(x=>x.status===curFilter);
+  else activeB=activeB.filter(function(x){return x.status!=='已取消';}); // 「全部」不含已取消，移至已取消分頁
 
   // 未完成：依下單日期排序（ts 欄位，舊到新或新到舊都可，這裡新到舊）
   activeB.sort(function(a,z){
@@ -10307,20 +10345,26 @@ async function renderOwnerPwSummary(){
   if(!el)return;
   const pws=await getOwnerPws();
   const allO=await getB();
-  const b=allO.filter(x=>x.status==='已確認'||x.status==='已完成');
-  if(!b.length){el.innerHTML='<span style="font-size:.8rem;color:var(--tl);">尚無飼主會員密碼</span>';return;}
-  el.innerHTML=b.map(bk=>{
+  const b=allO.filter(x=>x.status==='已確認'||x.status==='已完成'||x.status==='接案中');
+  // 依飼主（電話，無電話用姓名）整合，同一位飼主只顯示一張
+  const groups={};
+  b.forEach(bk=>{
     const pw=pws[bk.id]||pws[String(bk.id)]||pws[Number(bk.id)];
-    if(!pw)return '';
-    return `<div style="background:#fff;border:2px solid var(--b2);border-radius:10px;padding:8px 12px;">
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-        <span>🏠 <strong>${bk.ownerName}</strong></span>
-        <span style="font-family:monospace;background:var(--b2);padding:3px 10px;border-radius:6px;letter-spacing:3px;font-size:.88rem;">${pw}</span>
-        <button onclick="openGenPw(${bk.id})" style="padding:3px 8px;border:1px solid var(--b);border-radius:6px;font-size:.68rem;cursor:pointer;background:#fff;color:var(--b);font-weight:700;">修改</button>
-      </div>
-    </div>`;
-  }).filter(Boolean).join('');
-  if(!el.innerHTML)el.innerHTML='<span style="font-size:.8rem;color:var(--tl);">尚無已指派密碼的飼主</span>';
+    if(!pw)return;
+    const key=String(bk.ownerPhone||'').replace(/\D/g,'')||bk.ownerName;
+    const g=groups[key]||(groups[key]={name:bk.ownerName,pws:[],ids:[]});
+    if(g.pws.indexOf(String(pw))<0)g.pws.push(String(pw));
+    g.ids.push(bk.id);
+  });
+  const list=Object.keys(groups).map(k=>groups[k]);
+  if(!list.length){el.innerHTML='<span style="font-size:.8rem;color:var(--tl);">尚無已指派密碼的飼主</span>';return;}
+  el.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;font-size:.78rem;max-height:210px;overflow-y:auto;';
+  el.innerHTML=list.map(g=>`<div style="background:#fff;border:1.5px solid var(--b2);border-radius:8px;padding:5px 8px;display:flex;align-items:center;gap:6px;justify-content:space-between;">
+      <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🏠 <strong>${g.name}</strong></span>
+      <span style="display:flex;align-items:center;gap:5px;">
+        <span style="font-family:monospace;background:var(--b2);padding:1px 7px;border-radius:5px;letter-spacing:1px;">${g.pws.join(' / ')}</span>
+        <button onclick="openGenPw(${g.ids[g.ids.length-1]})" style="padding:1px 6px;border:1px solid var(--b);border-radius:5px;font-size:.64rem;cursor:pointer;background:#fff;color:var(--b);font-weight:700;">修改</button>
+      </span></div>`).join('');
 }
 async function renderSitterPwStatus(){
   const el=document.getElementById('sitterPwStatus');
@@ -10420,6 +10464,7 @@ async function renderSalary(){
     var sessions=getMySessionsAdmin(bk,sitterName)||((bk.days||1)*(bk.tpd||1));
     // ── 服務費率：逐日核對假日（與保母端 calcSitterSalary 一致）──
     var pfSitter=(_siteSettings&&(_siteSettings.pet_fees_sitter||_siteSettings.pet_extra_fees))||{};
+    pfSitter=Object.assign({},pfSitter,((_siteSettings&&_siteSettings.sitter_rates)||{})[sitterName]||{}); // 個別保母費率
     var dayRate=Number(pfSitter.svcRate||pfSitter.rate||200);
     var holRate=Number(pfSitter.holRate||pfSitter.svcRate||300);
     var cnyRate=Number(pfSitter.cnyRate||pfSitter.holRate||pfSitter.svcRate||350);
@@ -12688,6 +12733,27 @@ async function dispatchSitter(bookId,name,btn){
   }catch(e){alert('傳送失敗：'+e.message);btn.disabled=false;}
 }
 
+function _rateIn(name,k,label){
+  var r=((_siteSettings&&_siteSettings.sitter_rates)||{})[name]||{};
+  var g=(_siteSettings&&_siteSettings.pet_fees_sitter)||{};
+  var def={svc:g.svcRate,hol:g.holRate,cny:g.cnyRate}[k];
+  var v=r[k+'Rate'];
+  return '<div><div style="font-size:.68rem;font-weight:800;color:var(--tl);margin-bottom:2px;">'+label+'</div><input type="number" min="0" id="sm-r-'+k+'-'+name+'" value="'+(v==null||v===''?'':v)+'" placeholder="'+(def!=null?'預設 '+def:'預設')+'" style="width:100%;padding:5px 8px;border:1.5px solid #FFD9B3;border-radius:8px;font-size:.8rem;box-sizing:border-box;"></div>';
+}
+async function saveSitterRates(name){
+  var msg=document.getElementById('sm-rate-msg-'+name);
+  var all=Object.assign({},(_siteSettings&&_siteSettings.sitter_rates)||{});
+  var o={};
+  [['svc','svcRate'],['hol','holRate'],['cny','cnyRate']].forEach(function(p){
+    var v=document.getElementById('sm-r-'+p[0]+'-'+name).value.trim();
+    if(v!==''&&!isNaN(Number(v)))o[p[1]]=Number(v);
+  });
+  if(Object.keys(o).length)all[name]=o;else delete all[name];
+  try{
+    await saveSiteSetting('sitter_rates',all);
+    if(msg){msg.textContent='✅ 已儲存';setTimeout(function(){msg.textContent='';},2000);}
+  }catch(e){if(msg){msg.style.color='red';msg.textContent='❌ '+e.message;}}
+}
 // ── 保母資料管理 ──
 async function loadSitterMgmt(){
   var el=document.getElementById('sitterMgmtList');
@@ -12711,6 +12777,12 @@ async function loadSitterMgmt(){
       +'<div style="margin-bottom:8px;"><div style="font-size:.72rem;font-weight:800;color:var(--tl);margin-bottom:3px;">前台簡介</div>'
       +'<textarea id="sm-bio-'+s.name+'" rows="3" style="width:100%;padding:6px 10px;border:1.5px solid var(--pk3);border-radius:8px;font-size:.8rem;resize:vertical;box-sizing:border-box;" placeholder="保母的自我介紹，會顯示在前台...">'+(s.bio||'')+'</textarea>'
       +'</div>'
+      +'<div style="background:#FFF8F0;border:1.5px solid #FFD9B3;border-radius:10px;padding:8px 10px;margin-bottom:8px;">'
+      +'<div style="font-size:.74rem;font-weight:900;color:#E65100;margin-bottom:6px;">💰 個別服務費（每次，留空＝使用全站預設）</div>'
+      +'<div style="display:grid;grid-template-columns:repeat(3,1fr) auto;gap:6px;align-items:end;">'
+      +_rateIn(s.name,'svc','平日')+_rateIn(s.name,'hol','連假')+_rateIn(s.name,'cny','過年')
+      +'<button onclick="saveSitterRates(decodeURIComponent(\''+encodeURIComponent(s.name)+'\'))" style="padding:6px 12px;background:#FF9800;color:#fff;border:none;border-radius:8px;font-size:.74rem;font-weight:800;cursor:pointer;">儲存費率</button>'
+      +'</div><span id="sm-rate-msg-'+s.name+'" style="font-size:.72rem;font-weight:800;color:var(--g);"></span></div>'
       +'<div id="sm-line-'+s.name+'"></div>'
       +'<div style="display:flex;gap:8px;">'
       +'<button data-smname="'+s.name+'" onclick="saveSitterMgmt(this.dataset.smname)" style="padding:6px 16px;background:linear-gradient(135deg,var(--pk),var(--pk2));color:#fff;border:none;border-radius:8px;font-size:.78rem;font-weight:800;cursor:pointer;">💾 儲存</button>'

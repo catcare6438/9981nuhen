@@ -4004,7 +4004,7 @@ async function openVideoSend(bookId){
       var vUrl = (r.videos&&r.videos[0]&&r.videos[0].startsWith('http'))?r.videos[0]:(r.video_data_url||r.videoDataUrl||'');
       if(!vUrl) return '';
       return '<div style="background:#f9f9f9;border:1.5px solid var(--pk3);border-radius:10px;padding:10px;margin-bottom:10px;">'
-        +'<video controls preload="metadata" crossorigin="anonymous" src="'+vUrl+'#t=0.1" style="width:100%;max-height:160px;border-radius:8px;background:#000;"></video>'
+        +_vidTag(vUrl)
         +'<div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">'
         +'<div style="font-size:.78rem;color:var(--tl);">📅 '+( r.date||'')+'　保母：'+(r.sitter||'')+'</div>'
         +'<button onclick="sendRepVideo(\''+encodeURIComponent(vUrl)+'\')" style="padding:6px 12px;background:linear-gradient(135deg,#06C755,#05A847);color:#fff;border:none;border-radius:8px;font-size:.78rem;font-weight:800;cursor:pointer;">📤 傳給飼主LINE</button>'
@@ -5761,6 +5761,8 @@ async function removeVisitPhoto(bookId, photoIdx){
 }
 
 // ══════ 保母 LINE 系統 ══════
+function _ytId(u){var m=String(u||'').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([A-Za-z0-9_-]{11})/);return m?m[1]:'';}
+function _vidTag(u){var id=_ytId(u);if(id)return '<div style="position:relative;padding-top:56.25%;border-radius:8px;overflow:hidden;background:#000;"><iframe src="https://www.youtube.com/embed/'+id+'" style="position:absolute;inset:0;width:100%;height:100%;border:0;" allow="accelerometer;encrypted-media;picture-in-picture;fullscreen" allowfullscreen></iframe></div>';return '<video controls preload="metadata" crossorigin="anonymous" src="'+u+'#t=0.1" style="width:100%;max-height:160px;border-radius:8px;background:#000;"></video>';}
 var SLINE_API='https://catwoli-api.catwoli6644.workers.dev/sitter-line';
 function _sx(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function _sFmt(ts){var d=new Date(ts);return (d.getMonth()+1)+'/'+d.getDate()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
@@ -5864,11 +5866,13 @@ function _askSlots(bookId){
   }catch(e){}
   return out;
 }
-var _SLOT_ZH={morning:'早',noon:'中',evening:'晚'};
+var _SLOT_ZH={morning:'早(8~12)',noon:'中(12~16)',evening:'晚(17~21)','早':'早(8~12)','中':'中(12~16)','晚':'晚(17~21)'};
+function _slotKind(s){return {morning:'morning','早':'morning','早上':'morning',noon:'noon','中':'noon','中午':'noon',evening:'evening','晚':'evening','晚上':'evening'}[s]||s;}
 function _askPickerHtml(bookId){
   var m=_askSlots(bookId),ds=Object.keys(m).sort();
-  if(!ds.length)return '<div style="font-size:.76rem;color:#999;margin-bottom:8px;">（此訂單尚無日期時段資料，將傳送整張訂單）</div>';
+  if(!ds.length)return '<label style="display:flex;align-items:center;gap:6px;font-size:.8rem;font-weight:800;color:#555;margin-bottom:8px;cursor:pointer;"><input type="checkbox" id="askNeedVisit" checked> 此單需要家訪</label><div style="font-size:.76rem;color:#999;margin-bottom:8px;">（此訂單尚無日期時段資料，將傳送整張訂單）</div>';
   return '<div style="background:#FFF8F0;border:1.5px solid #FFD9B3;border-radius:12px;padding:10px;margin-bottom:12px;">'
+    +'<label style="display:flex;align-items:center;gap:6px;font-size:.8rem;font-weight:800;color:#555;margin-bottom:8px;cursor:pointer;"><input type="checkbox" id="askNeedVisit" checked> 此單需要家訪（取消勾選＝免家訪，保母按可接案後不會再問家訪時段）</label>'
     +'<div style="font-size:.78rem;font-weight:900;color:#E65100;margin-bottom:6px;">📅 這次要詢問的日期與時段（可取消勾選）</div>'
     +'<div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">'
     +'<button onclick="askPick(\'all\')" style="padding:3px 10px;border:1px solid #ddd;background:#fff;border-radius:8px;font-size:.72rem;cursor:pointer;">全選</button>'
@@ -5882,9 +5886,7 @@ function _askPickerHtml(bookId){
 }
 function askPick(mode){
   document.querySelectorAll('#sitterAskOv .ask-sl').forEach(function(c){
-    var s=c.dataset.slot,zh=_SLOT_ZH[s]||s;
-    var key={morning:'早',noon:'中',evening:'晚'}[mode];
-    c.checked=mode==='all'||s===mode||zh===key;
+    c.checked=mode==='all'||_slotKind(c.dataset.slot)===mode;
   });
 }
 function _askSelection(){
@@ -5901,7 +5903,7 @@ async function dispatchSitter(bookId,name,btn){
   if(!confirm('要傳送此訂單給「'+name+'」詢問是否可接案嗎？'))return;
   btn.disabled=true;
   try{
-    var r=await (await fetch(SLINE_API+'/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,bookId:bookId,selection:hasBoxes?selection:null})})).json();
+    var r=await (await fetch(SLINE_API+'/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,bookId:bookId,selection:hasBoxes?selection:null,needVisit:!!(document.getElementById('askNeedVisit')&&document.getElementById('askNeedVisit').checked)})})).json();
     if(!r.ok)throw new Error(r.error||'失敗');
     btn.querySelector('span:last-child').textContent='✅ 已傳送';
   }catch(e){alert('傳送失敗：'+e.message);btn.disabled=false;}
@@ -11092,7 +11094,7 @@ async function openVideoSend(bookId){
       var vUrl = (r.videos&&r.videos[0]&&r.videos[0].startsWith('http'))?r.videos[0]:(r.video_data_url||r.videoDataUrl||'');
       if(!vUrl) return '';
       return '<div style="background:#f9f9f9;border:1.5px solid var(--pk3);border-radius:10px;padding:10px;margin-bottom:10px;">'
-        +'<video controls preload="metadata" crossorigin="anonymous" src="'+vUrl+'#t=0.1" style="width:100%;max-height:160px;border-radius:8px;background:#000;"></video>'
+        +_vidTag(vUrl)
         +'<div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">'
         +'<div style="font-size:.78rem;color:var(--tl);">📅 '+( r.date||'')+'　保母：'+(r.sitter||'')+'</div>'
         +'<button onclick="sendRepVideo(\''+encodeURIComponent(vUrl)+'\')" style="padding:6px 12px;background:linear-gradient(135deg,#06C755,#05A847);color:#fff;border:none;border-radius:8px;font-size:.78rem;font-weight:800;cursor:pointer;">📤 傳給飼主LINE</button>'
@@ -12587,6 +12589,8 @@ async function removeVisitPhoto(bookId, photoIdx){
 }
 
 // ══════ 保母 LINE 系統 ══════
+function _ytId(u){var m=String(u||'').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([A-Za-z0-9_-]{11})/);return m?m[1]:'';}
+function _vidTag(u){var id=_ytId(u);if(id)return '<div style="position:relative;padding-top:56.25%;border-radius:8px;overflow:hidden;background:#000;"><iframe src="https://www.youtube.com/embed/'+id+'" style="position:absolute;inset:0;width:100%;height:100%;border:0;" allow="accelerometer;encrypted-media;picture-in-picture;fullscreen" allowfullscreen></iframe></div>';return '<video controls preload="metadata" crossorigin="anonymous" src="'+u+'#t=0.1" style="width:100%;max-height:160px;border-radius:8px;background:#000;"></video>';}
 var SLINE_API='https://catwoli-api.catwoli6644.workers.dev/sitter-line';
 function _sx(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function _sFmt(ts){var d=new Date(ts);return (d.getMonth()+1)+'/'+d.getDate()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
@@ -12690,11 +12694,13 @@ function _askSlots(bookId){
   }catch(e){}
   return out;
 }
-var _SLOT_ZH={morning:'早',noon:'中',evening:'晚'};
+var _SLOT_ZH={morning:'早(8~12)',noon:'中(12~16)',evening:'晚(17~21)','早':'早(8~12)','中':'中(12~16)','晚':'晚(17~21)'};
+function _slotKind(s){return {morning:'morning','早':'morning','早上':'morning',noon:'noon','中':'noon','中午':'noon',evening:'evening','晚':'evening','晚上':'evening'}[s]||s;}
 function _askPickerHtml(bookId){
   var m=_askSlots(bookId),ds=Object.keys(m).sort();
-  if(!ds.length)return '<div style="font-size:.76rem;color:#999;margin-bottom:8px;">（此訂單尚無日期時段資料，將傳送整張訂單）</div>';
+  if(!ds.length)return '<label style="display:flex;align-items:center;gap:6px;font-size:.8rem;font-weight:800;color:#555;margin-bottom:8px;cursor:pointer;"><input type="checkbox" id="askNeedVisit" checked> 此單需要家訪</label><div style="font-size:.76rem;color:#999;margin-bottom:8px;">（此訂單尚無日期時段資料，將傳送整張訂單）</div>';
   return '<div style="background:#FFF8F0;border:1.5px solid #FFD9B3;border-radius:12px;padding:10px;margin-bottom:12px;">'
+    +'<label style="display:flex;align-items:center;gap:6px;font-size:.8rem;font-weight:800;color:#555;margin-bottom:8px;cursor:pointer;"><input type="checkbox" id="askNeedVisit" checked> 此單需要家訪（取消勾選＝免家訪，保母按可接案後不會再問家訪時段）</label>'
     +'<div style="font-size:.78rem;font-weight:900;color:#E65100;margin-bottom:6px;">📅 這次要詢問的日期與時段（可取消勾選）</div>'
     +'<div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">'
     +'<button onclick="askPick(\'all\')" style="padding:3px 10px;border:1px solid #ddd;background:#fff;border-radius:8px;font-size:.72rem;cursor:pointer;">全選</button>'
@@ -12708,9 +12714,7 @@ function _askPickerHtml(bookId){
 }
 function askPick(mode){
   document.querySelectorAll('#sitterAskOv .ask-sl').forEach(function(c){
-    var s=c.dataset.slot,zh=_SLOT_ZH[s]||s;
-    var key={morning:'早',noon:'中',evening:'晚'}[mode];
-    c.checked=mode==='all'||s===mode||zh===key;
+    c.checked=mode==='all'||_slotKind(c.dataset.slot)===mode;
   });
 }
 function _askSelection(){
@@ -12727,7 +12731,7 @@ async function dispatchSitter(bookId,name,btn){
   if(!confirm('要傳送此訂單給「'+name+'」詢問是否可接案嗎？'))return;
   btn.disabled=true;
   try{
-    var r=await (await fetch(SLINE_API+'/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,bookId:bookId,selection:hasBoxes?selection:null})})).json();
+    var r=await (await fetch(SLINE_API+'/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,bookId:bookId,selection:hasBoxes?selection:null,needVisit:!!(document.getElementById('askNeedVisit')&&document.getElementById('askNeedVisit').checked)})})).json();
     if(!r.ok)throw new Error(r.error||'失敗');
     btn.querySelector('span:last-child').textContent='✅ 已傳送';
   }catch(e){alert('傳送失敗：'+e.message);btn.disabled=false;}

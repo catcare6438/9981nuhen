@@ -5824,7 +5824,7 @@ async function openSitterAsk(bookId){
   ov.innerHTML='<div style="background:#fff;border-radius:16px;max-width:420px;width:100%;max-height:88vh;overflow-y:auto;padding:16px;">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><b style="color:#E8567A;">🧑‍🍼 詢問保母（訂單 #'+_sx(bookId)+'）</b><button onclick="document.getElementById(\'sitterAskOv\').remove()" style="border:none;background:none;font-size:1.2rem;cursor:pointer;">✕</button></div>'
     +'<div style="font-size:.76rem;color:#888;margin-bottom:10px;">點選保母後，會用官方 LINE 傳送飼主姓名、日期時段、地址、毛孩資訊與備註，保母可按「可接案／沒空檔」。</div>'
-    +'<div id="sitterAskList">載入中…</div><div id="sitterAskReply" style="margin-top:12px;"></div></div>';
+    +_askPickerHtml(bookId)+'<div id="sitterAskList">載入中…</div><div id="sitterAskReply" style="margin-top:12px;"></div></div>';
   document.body.appendChild(ov);
   var names=[],st={};
   try{var d=await fetch('https://catwoli-api.catwoli6644.workers.dev/sitter_passwords');var rows=await d.json();names=(Array.isArray(rows)?rows:[]).map(function(r){return r.name;}).filter(Boolean);}catch(e){}
@@ -5843,11 +5843,56 @@ async function openSitterAsk(bookId){
     }
   }catch(e){}
 }
+function _askSlots(bookId){
+  var bk=(typeof _bCache!=='undefined'?_bCache:[]).find(function(x){return String(x.id)===String(bookId);});
+  var out={};
+  try{
+    (parseAssignments(bk&&bk.assignedTo)||[]).forEach(function(a){
+      if(!a||!a.date)return;
+      var sl=Array.isArray(a.slots)?a.slots:(a.slot?[a.slot]:[]);
+      out[a.date]=(out[a.date]||[]).concat(sl.filter(function(x){return out[a.date]?out[a.date].indexOf(x)<0:true;}));
+    });
+  }catch(e){}
+  return out;
+}
+var _SLOT_ZH={morning:'早',noon:'中',evening:'晚'};
+function _askPickerHtml(bookId){
+  var m=_askSlots(bookId),ds=Object.keys(m).sort();
+  if(!ds.length)return '<div style="font-size:.76rem;color:#999;margin-bottom:8px;">（此訂單尚無日期時段資料，將傳送整張訂單）</div>';
+  return '<div style="background:#FFF8F0;border:1.5px solid #FFD9B3;border-radius:12px;padding:10px;margin-bottom:12px;">'
+    +'<div style="font-size:.78rem;font-weight:900;color:#E65100;margin-bottom:6px;">📅 這次要詢問的日期與時段（可取消勾選）</div>'
+    +'<div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">'
+    +'<button onclick="askPick(\'all\')" style="padding:3px 10px;border:1px solid #ddd;background:#fff;border-radius:8px;font-size:.72rem;cursor:pointer;">全選</button>'
+    +'<button onclick="askPick(\'morning\')" style="padding:3px 10px;border:1px solid #ddd;background:#fff;border-radius:8px;font-size:.72rem;cursor:pointer;">只早上</button>'
+    +'<button onclick="askPick(\'noon\')" style="padding:3px 10px;border:1px solid #ddd;background:#fff;border-radius:8px;font-size:.72rem;cursor:pointer;">只中午</button>'
+    +'<button onclick="askPick(\'evening\')" style="padding:3px 10px;border:1px solid #ddd;background:#fff;border-radius:8px;font-size:.72rem;cursor:pointer;">只晚上</button></div>'
+    +ds.map(function(d){
+      return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;"><span style="font-size:.78rem;font-weight:800;min-width:84px;">'+_sx(d)+'</span>'
+        +m[d].map(function(sl){return '<label style="font-size:.78rem;display:flex;align-items:center;gap:3px;cursor:pointer;"><input type="checkbox" class="ask-sl" data-date="'+_sx(d)+'" data-slot="'+_sx(sl)+'" checked>'+_sx(_SLOT_ZH[sl]||sl)+'</label>';}).join('')+'</div>';
+    }).join('')+'</div>';
+}
+function askPick(mode){
+  document.querySelectorAll('#sitterAskOv .ask-sl').forEach(function(c){
+    var s=c.dataset.slot,zh=_SLOT_ZH[s]||s;
+    var key={morning:'早',noon:'中',evening:'晚'}[mode];
+    c.checked=mode==='all'||s===mode||zh===key;
+  });
+}
+function _askSelection(){
+  var m={};
+  document.querySelectorAll('#sitterAskOv .ask-sl').forEach(function(c){
+    if(c.checked){(m[c.dataset.date]=m[c.dataset.date]||[]).push(c.dataset.slot);}
+  });
+  return Object.keys(m).map(function(d){return{date:d,slots:m[d]};});
+}
 async function dispatchSitter(bookId,name,btn){
+  var hasBoxes=document.querySelectorAll('#sitterAskOv .ask-sl').length>0;
+  var selection=_askSelection();
+  if(hasBoxes&&!selection.length){alert('請至少勾選一個日期／時段');return;}
   if(!confirm('要傳送此訂單給「'+name+'」詢問是否可接案嗎？'))return;
   btn.disabled=true;
   try{
-    var r=await (await fetch(SLINE_API+'/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,bookId:bookId})})).json();
+    var r=await (await fetch(SLINE_API+'/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,bookId:bookId,selection:hasBoxes?selection:null})})).json();
     if(!r.ok)throw new Error(r.error||'失敗');
     btn.querySelector('span:last-child').textContent='✅ 已傳送';
   }catch(e){alert('傳送失敗：'+e.message);btn.disabled=false;}
@@ -12569,7 +12614,7 @@ async function openSitterAsk(bookId){
   ov.innerHTML='<div style="background:#fff;border-radius:16px;max-width:420px;width:100%;max-height:88vh;overflow-y:auto;padding:16px;">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><b style="color:#E8567A;">🧑‍🍼 詢問保母（訂單 #'+_sx(bookId)+'）</b><button onclick="document.getElementById(\'sitterAskOv\').remove()" style="border:none;background:none;font-size:1.2rem;cursor:pointer;">✕</button></div>'
     +'<div style="font-size:.76rem;color:#888;margin-bottom:10px;">點選保母後，會用官方 LINE 傳送飼主姓名、日期時段、地址、毛孩資訊與備註，保母可按「可接案／沒空檔」。</div>'
-    +'<div id="sitterAskList">載入中…</div><div id="sitterAskReply" style="margin-top:12px;"></div></div>';
+    +_askPickerHtml(bookId)+'<div id="sitterAskList">載入中…</div><div id="sitterAskReply" style="margin-top:12px;"></div></div>';
   document.body.appendChild(ov);
   var names=[],st={};
   try{var d=await fetch('https://catwoli-api.catwoli6644.workers.dev/sitter_passwords');var rows=await d.json();names=(Array.isArray(rows)?rows:[]).map(function(r){return r.name;}).filter(Boolean);}catch(e){}
@@ -12588,11 +12633,56 @@ async function openSitterAsk(bookId){
     }
   }catch(e){}
 }
+function _askSlots(bookId){
+  var bk=(typeof _bCache!=='undefined'?_bCache:[]).find(function(x){return String(x.id)===String(bookId);});
+  var out={};
+  try{
+    (parseAssignments(bk&&bk.assignedTo)||[]).forEach(function(a){
+      if(!a||!a.date)return;
+      var sl=Array.isArray(a.slots)?a.slots:(a.slot?[a.slot]:[]);
+      out[a.date]=(out[a.date]||[]).concat(sl.filter(function(x){return out[a.date]?out[a.date].indexOf(x)<0:true;}));
+    });
+  }catch(e){}
+  return out;
+}
+var _SLOT_ZH={morning:'早',noon:'中',evening:'晚'};
+function _askPickerHtml(bookId){
+  var m=_askSlots(bookId),ds=Object.keys(m).sort();
+  if(!ds.length)return '<div style="font-size:.76rem;color:#999;margin-bottom:8px;">（此訂單尚無日期時段資料，將傳送整張訂單）</div>';
+  return '<div style="background:#FFF8F0;border:1.5px solid #FFD9B3;border-radius:12px;padding:10px;margin-bottom:12px;">'
+    +'<div style="font-size:.78rem;font-weight:900;color:#E65100;margin-bottom:6px;">📅 這次要詢問的日期與時段（可取消勾選）</div>'
+    +'<div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">'
+    +'<button onclick="askPick(\'all\')" style="padding:3px 10px;border:1px solid #ddd;background:#fff;border-radius:8px;font-size:.72rem;cursor:pointer;">全選</button>'
+    +'<button onclick="askPick(\'morning\')" style="padding:3px 10px;border:1px solid #ddd;background:#fff;border-radius:8px;font-size:.72rem;cursor:pointer;">只早上</button>'
+    +'<button onclick="askPick(\'noon\')" style="padding:3px 10px;border:1px solid #ddd;background:#fff;border-radius:8px;font-size:.72rem;cursor:pointer;">只中午</button>'
+    +'<button onclick="askPick(\'evening\')" style="padding:3px 10px;border:1px solid #ddd;background:#fff;border-radius:8px;font-size:.72rem;cursor:pointer;">只晚上</button></div>'
+    +ds.map(function(d){
+      return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;"><span style="font-size:.78rem;font-weight:800;min-width:84px;">'+_sx(d)+'</span>'
+        +m[d].map(function(sl){return '<label style="font-size:.78rem;display:flex;align-items:center;gap:3px;cursor:pointer;"><input type="checkbox" class="ask-sl" data-date="'+_sx(d)+'" data-slot="'+_sx(sl)+'" checked>'+_sx(_SLOT_ZH[sl]||sl)+'</label>';}).join('')+'</div>';
+    }).join('')+'</div>';
+}
+function askPick(mode){
+  document.querySelectorAll('#sitterAskOv .ask-sl').forEach(function(c){
+    var s=c.dataset.slot,zh=_SLOT_ZH[s]||s;
+    var key={morning:'早',noon:'中',evening:'晚'}[mode];
+    c.checked=mode==='all'||s===mode||zh===key;
+  });
+}
+function _askSelection(){
+  var m={};
+  document.querySelectorAll('#sitterAskOv .ask-sl').forEach(function(c){
+    if(c.checked){(m[c.dataset.date]=m[c.dataset.date]||[]).push(c.dataset.slot);}
+  });
+  return Object.keys(m).map(function(d){return{date:d,slots:m[d]};});
+}
 async function dispatchSitter(bookId,name,btn){
+  var hasBoxes=document.querySelectorAll('#sitterAskOv .ask-sl').length>0;
+  var selection=_askSelection();
+  if(hasBoxes&&!selection.length){alert('請至少勾選一個日期／時段');return;}
   if(!confirm('要傳送此訂單給「'+name+'」詢問是否可接案嗎？'))return;
   btn.disabled=true;
   try{
-    var r=await (await fetch(SLINE_API+'/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,bookId:bookId})})).json();
+    var r=await (await fetch(SLINE_API+'/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,bookId:bookId,selection:hasBoxes?selection:null})})).json();
     if(!r.ok)throw new Error(r.error||'失敗');
     btn.querySelector('span:last-child').textContent='✅ 已傳送';
   }catch(e){alert('傳送失敗：'+e.message);btn.disabled=false;}

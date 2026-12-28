@@ -2712,7 +2712,21 @@ async function quickAssign(id,sitter){
   // Legacy: kept for compatibility
   await dbUpdateOrder(id,{assigned_to:sitter});refreshAll();
 }
-async function confirmO(id){await dbUpdateOrder(id,{status:'已確認'});refreshAll();}
+async function ensureOwnerPwOnConfirm(id){
+  // 訂單確認後才給毛孩爸媽密碼：預設電話末五碼；已有密碼則不覆蓋
+  try{
+    var r=await fetch('https://catwoli-api.catwoli6644.workers.dev/owner_passwords?book_id='+encodeURIComponent(id),{cache:'no-store'});
+    var rows=await r.json();
+    if(Array.isArray(rows)&&rows[0]&&rows[0].password) return;
+    var all=await getB();
+    var bk=all.find(function(x){return String(x.id)===String(id);});
+    var d=String((bk&&bk.ownerPhone)||'').replace(/\D/g,'');
+    if(d.length<5) return;
+    await dbSetOwnerPw(String(id),d.slice(-5));
+    try{clearPwCache();}catch(e){}
+  }catch(e){console.warn('自動產生密碼失敗:',e.message);}
+}
+async function confirmO(id){await dbUpdateOrder(id,{status:'已確認'});await ensureOwnerPwOnConfirm(id);refreshAll();}
 async function doneO(id){await dbUpdateOrder(id,{status:'已完成'});refreshAll();}
 async function cancelO(id){
   if(!confirm('確定取消此訂單？\n取消後將直接刪除此筆訂單，此操作無法復原。'))return;
@@ -2729,6 +2743,7 @@ async function changeStatus(id,status){
   await dbUpdateOrder(id,{status});
   // 狀態改為「已確認」時，自動發送家訪確認+催繳通知
   if(status==='已確認'){
+    await ensureOwnerPwOnConfirm(id);
     sendConfirmNotify(id).catch(function(e){console.warn('LINE通知失敗:',e.message);});
   }
   refreshAll();
@@ -9652,7 +9667,21 @@ async function quickAssign(id,sitter){
   // Legacy: kept for compatibility
   await dbUpdateOrder(id,{assigned_to:sitter});refreshAll();
 }
-async function confirmO(id){await dbUpdateOrder(id,{status:'已確認'});refreshAll();}
+async function ensureOwnerPwOnConfirm(id){
+  // 訂單確認後才給毛孩爸媽密碼：預設電話末五碼；已有密碼則不覆蓋
+  try{
+    var r=await fetch('https://catwoli-api.catwoli6644.workers.dev/owner_passwords?book_id='+encodeURIComponent(id),{cache:'no-store'});
+    var rows=await r.json();
+    if(Array.isArray(rows)&&rows[0]&&rows[0].password) return;
+    var all=await getB();
+    var bk=all.find(function(x){return String(x.id)===String(id);});
+    var d=String((bk&&bk.ownerPhone)||'').replace(/\D/g,'');
+    if(d.length<5) return;
+    await dbSetOwnerPw(String(id),d.slice(-5));
+    try{clearPwCache();}catch(e){}
+  }catch(e){console.warn('自動產生密碼失敗:',e.message);}
+}
+async function confirmO(id){await dbUpdateOrder(id,{status:'已確認'});await ensureOwnerPwOnConfirm(id);refreshAll();}
 async function doneO(id){await dbUpdateOrder(id,{status:'已完成'});refreshAll();}
 async function cancelO(id){
   if(!confirm('確定取消此訂單？\n取消後將直接刪除此筆訂單，此操作無法復原。'))return;
@@ -9669,6 +9698,7 @@ async function changeStatus(id,status){
   await dbUpdateOrder(id,{status});
   // 狀態改為「已確認」時，自動發送家訪確認+催繳通知
   if(status==='已確認'){
+    await ensureOwnerPwOnConfirm(id);
     sendConfirmNotify(id).catch(function(e){console.warn('LINE通知失敗:',e.message);});
   }
   refreshAll();

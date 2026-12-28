@@ -3269,11 +3269,23 @@ async function renderSitterPwStatus(){
 async function renderOwners(){
   const _allO2=await getB();
   const b=_allO2.filter(function(x){return x.status==='已確認'||x.status==='已完成'||x.status==='接案中';});
+  try{_pwConsolidated=false;await consolidateOwnerPws();clearPwCache();}catch(e){}
   const pws=await getOwnerPws();
   const grid=document.getElementById('ownerGrid');
   if(!grid) return;
-  if(!b.length){grid.innerHTML='<div class="empty-msg">尚無已確認訂單 🐾</div>';return;}
-  grid.innerHTML=b.map(function(bk){
+  // 相同飼主（姓名＋電話）只保留最新一筆（優先有密碼者）
+  const _dg=function(x){return String(x||'').replace(/\D/g,'');};
+  const _best={};
+  b.forEach(function(x){
+    const k=String(x.ownerName||'').trim()+'|'+_dg(x.ownerPhone);
+    const hasP=!!(pws[x.id]||pws[String(x.id)]||pws[parseInt(x.id)]);
+    const cur=_best[k];
+    const t=new Date(x.ts||0).getTime();
+    if(!cur||(hasP&&!cur.hasP)||(hasP===cur.hasP&&t>cur.t))_best[k]={bk:x,hasP:hasP,t:t};
+  });
+  const b2=Object.keys(_best).map(function(k){return _best[k].bk;}).sort(function(a,z){return new Date(z.ts||0)-new Date(a.ts||0);});
+  if(!b2.length){grid.innerHTML='<div class="empty-msg">尚無已確認訂單 🐾</div>';return;}
+  grid.innerHTML=b2.map(function(bk){
     const pw=pws[bk.id]||pws[String(bk.id)]||pws[parseInt(bk.id)];
     const petNames=(bk.petData&&bk.petData.length)
       ?bk.petData.map(function(p){return p.name||'';}).filter(Boolean).join('、')
@@ -10417,11 +10429,23 @@ async function renderSitterPwStatus(){
 async function renderOwners(){
   const _allO2=await getB();
   const b=_allO2.filter(function(x){return x.status==='已確認'||x.status==='已完成'||x.status==='接案中';});
+  try{_pwConsolidated=false;await consolidateOwnerPws();clearPwCache();}catch(e){}
   const pws=await getOwnerPws();
   const grid=document.getElementById('ownerGrid');
   if(!grid) return;
-  if(!b.length){grid.innerHTML='<div class="empty-msg">尚無已確認訂單 🐾</div>';return;}
-  grid.innerHTML=b.map(function(bk){
+  // 相同飼主（姓名＋電話）只保留最新一筆（優先有密碼者）
+  const _dg=function(x){return String(x||'').replace(/\D/g,'');};
+  const _best={};
+  b.forEach(function(x){
+    const k=String(x.ownerName||'').trim()+'|'+_dg(x.ownerPhone);
+    const hasP=!!(pws[x.id]||pws[String(x.id)]||pws[parseInt(x.id)]);
+    const cur=_best[k];
+    const t=new Date(x.ts||0).getTime();
+    if(!cur||(hasP&&!cur.hasP)||(hasP===cur.hasP&&t>cur.t))_best[k]={bk:x,hasP:hasP,t:t};
+  });
+  const b2=Object.keys(_best).map(function(k){return _best[k].bk;}).sort(function(a,z){return new Date(z.ts||0)-new Date(a.ts||0);});
+  if(!b2.length){grid.innerHTML='<div class="empty-msg">尚無已確認訂單 🐾</div>';return;}
+  grid.innerHTML=b2.map(function(bk){
     const pw=pws[bk.id]||pws[String(bk.id)]||pws[parseInt(bk.id)];
     const petNames=(bk.petData&&bk.petData.length)
       ?bk.petData.map(function(p){return p.name||'';}).filter(Boolean).join('、')

@@ -131,14 +131,15 @@ nav a:hover{background:var(--p3);color:var(--p1);border-color:var(--p2);}
 .submit-btn:hover{transform:translateY(-3px);}
 
 /* TEAM */
-.team-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:16px;}
-.team-c{background:linear-gradient(160deg,var(--p4),#fff);border:2.5px solid var(--p3);border-radius:20px;padding:24px 16px;text-align:center;transition:transform .22s,box-shadow .22s;}
-.team-c:hover{transform:translateY(-5px);box-shadow:var(--sh);}
-.team-av{font-size:2.8rem;margin-bottom:8px;}
-.team-name{font-weight:900;color:var(--p1);font-size:1.05rem;margin-bottom:5px;font-family:'Nunito',sans-serif;}
-.team-badge{display:inline-block;background:var(--p1);color:#fff;border-radius:20px;font-size:.68rem;padding:3px 12px;font-weight:800;margin-bottom:10px;}
+.team-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;}
+.team-c{background:linear-gradient(160deg,var(--p4),#fff);border:2.5px solid var(--p3);border-radius:70px / 56px;padding:26px 40px;display:grid;grid-template-columns:auto 1fr;column-gap:20px;align-items:center;text-align:left;transition:transform .22s,box-shadow .22s;}
+.team-c:hover{transform:translateY(-4px);box-shadow:var(--sh);}
+.team-av{font-size:3rem;grid-row:1 / span 3;margin:0;text-align:center;}
+.team-name{font-weight:900;color:var(--p1);font-size:1.1rem;margin-bottom:5px;font-family:'Nunito',sans-serif;}
+.team-badge{display:inline-block;justify-self:start;background:var(--p1);color:#fff;border-radius:20px;font-size:.68rem;padding:3px 12px;font-weight:800;margin-bottom:8px;}
 .team-badge.consult{background:linear-gradient(135deg,#FFB6C1,#FF8FA3);}
-.team-desc{font-size:.78rem;color:var(--tl);line-height:1.7;}
+.team-desc{font-size:.8rem;color:var(--tl);line-height:1.8;word-break:break-word;}
+@media(max-width:700px){.team-grid{grid-template-columns:1fr;}.team-c{border-radius:48px / 40px;padding:22px 26px;column-gap:14px;}.team-av{font-size:2.4rem;}}
 
 /* REVIEWS */
 .reviews-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;}

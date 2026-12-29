@@ -518,7 +518,7 @@ async function dbUpdateOrder(id,fields){
     depositDate:'deposit_date',depositAmount:'deposit_amount',
     depositPaid:'deposit_paid',fullPaid:'full_paid',
     payMethod:'pay_method',payNote:'pay_note',
-    visitDate:'visit_date',visitNotes:'visit_notes',visitPhotos:'visit_photos',
+    visitDate:'visit_date',visitNotes:'visit_notes',visitPhotos:'visit_photos',visitVideo:'visit_video',
     caution:'caution',contractUrl:'contract_url',feeTableUrl:'fee_table_url',
     sitterExtraFees:'sitter_extra_fees',sitter_extra_fees:'sitter_extra_fees',
     addonItems:'addon_items',addon_items:'addon_items',
@@ -689,7 +689,7 @@ function dbRowToOrder(r){
     couponUsed:r.coupon_used||'',refCode:r.ref_code||'',
     discounts:r.discounts||0,total:r.total||0,
     status:r.status||'待確認',assignedTo:r.assigned_to||'',manualAdj:r.manual_adj||0,manualAdjs:r.manual_adjs||[],
-    visitDate:r.visit_date||'',visitNotes:r.visit_notes||'',caution:r.caution||'',
+    visitDate:r.visit_date||'',visitNotes:r.visit_notes||'',caution:r.caution||'',visitVideo:r.visit_video||'',
     visitPhotos:r.visit_photos||[],sitterExtraFees:r.sitter_extra_fees||[],
     addonItems:(function(){try{var v=r.addon_items;return Array.isArray(v)?v:(typeof v==='string'?JSON.parse(v||'[]'):[]);}catch(e){return[];}}()),
     depositDate:r.deposit_date||'',depositAmount:r.deposit_amount||0,
@@ -6063,10 +6063,11 @@ async function saveVisitInfo(bookId){
   const visitDate=document.getElementById('vi-date-'+bookId)?.value||'';
   const visitNotes=document.getElementById('vi-notes-'+bookId)?.value||'';
   const caution=document.getElementById('vi-caution-'+bookId)?.value||'';
+  const visitVideo=(document.getElementById('vi-video-'+bookId)?.value||'').trim();
   const bk=(_bCache||[]).find(x=>String(x.id)===String(bookId));
   const visitPhotos=(bk&&bk.visitPhotos)||[];
-  await dbUpdateOrder(bookId,{visit_date:visitDate,visit_notes:visitNotes,caution,visit_photos:visitPhotos});
-  if(bk){bk.visitDate=visitDate;bk.visitNotes=visitNotes;bk.caution=caution;}
+  await dbUpdateOrder(bookId,{visit_date:visitDate,visit_notes:visitNotes,caution,visit_photos:visitPhotos,visit_video:visitVideo});
+  if(bk){bk.visitDate=visitDate;bk.visitNotes=visitNotes;bk.caution=caution;bk.visitVideo=visitVideo;}
   const msg=document.getElementById('vi-msg-'+bookId);
   if(msg){msg.textContent='✅ 已儲存';setTimeout(()=>{msg.textContent='';showDetail(bookId);},800);}
 }
@@ -7180,6 +7181,7 @@ function buildVisitPaymentHTML(bk, total){
   var vDate=bk.visitDate||'';
   var vNotes=(bk.visitNotes||'').replace(/"/g,'&quot;');
   var vCaution=(bk.caution||'').replace(/"/g,'&quot;');
+  var vVideo=(bk.visitVideo||'').replace(/"/g,'&quot;');
   var vPhotos=bk.visitPhotos||[];
 
   // Build existing photos preview
@@ -7209,6 +7211,10 @@ function buildVisitPaymentHTML(bk, total){
     '<div style="margin-bottom:10px;">',
     '<div style="font-size:.74rem;font-weight:800;color:var(--tl);margin-bottom:4px;">注意事項</div>',
     '<textarea id="vi-caution-'+vid+'" rows="2" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid #51ABD6;border-radius:8px;font-family:inherit;font-size:.82rem;resize:vertical;outline:none;">'+vCaution+'</textarea>',
+    '</div>',
+    '<div style="margin-bottom:10px;">',
+    '<div style="font-size:.74rem;font-weight:800;color:var(--tl);margin-bottom:4px;">▶️ 進入飼主家教學影片（YouTube 連結，給保母看）</div>',
+    '<input id="vi-video-'+vid+'" type="url" value="'+vVideo+'" placeholder="貼上 YouTube 連結，保母端會直接顯示影片" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid #51ABD6;border-radius:8px;font-family:inherit;font-size:.82rem;outline:none;">',
     '</div>',
     // Photos section
     '<div style="margin-bottom:10px;">',
@@ -8168,7 +8174,7 @@ async function dbUpdateOrder(id,fields){
     depositDate:'deposit_date',depositAmount:'deposit_amount',
     depositPaid:'deposit_paid',fullPaid:'full_paid',
     payMethod:'pay_method',payNote:'pay_note',
-    visitDate:'visit_date',visitNotes:'visit_notes',visitPhotos:'visit_photos',
+    visitDate:'visit_date',visitNotes:'visit_notes',visitPhotos:'visit_photos',visitVideo:'visit_video',
     caution:'caution',contractUrl:'contract_url',feeTableUrl:'fee_table_url',
     sitterExtraFees:'sitter_extra_fees',sitter_extra_fees:'sitter_extra_fees',
     addonItems:'addon_items',addon_items:'addon_items',
@@ -8339,7 +8345,7 @@ function dbRowToOrder(r){
     couponUsed:r.coupon_used||'',refCode:r.ref_code||'',
     discounts:r.discounts||0,total:r.total||0,
     status:r.status||'待確認',assignedTo:r.assigned_to||'',manualAdj:r.manual_adj||0,manualAdjs:r.manual_adjs||[],
-    visitDate:r.visit_date||'',visitNotes:r.visit_notes||'',caution:r.caution||'',
+    visitDate:r.visit_date||'',visitNotes:r.visit_notes||'',caution:r.caution||'',visitVideo:r.visit_video||'',
     visitPhotos:r.visit_photos||[],sitterExtraFees:r.sitter_extra_fees||[],
     addonItems:(function(){try{var v=r.addon_items;return Array.isArray(v)?v:(typeof v==='string'?JSON.parse(v||'[]'):[]);}catch(e){return[];}}()),
     depositDate:r.deposit_date||'',depositAmount:r.deposit_amount||0,
@@ -12946,10 +12952,11 @@ async function saveVisitInfo(bookId){
   const visitDate=document.getElementById('vi-date-'+bookId)?.value||'';
   const visitNotes=document.getElementById('vi-notes-'+bookId)?.value||'';
   const caution=document.getElementById('vi-caution-'+bookId)?.value||'';
+  const visitVideo=(document.getElementById('vi-video-'+bookId)?.value||'').trim();
   const bk=(_bCache||[]).find(x=>String(x.id)===String(bookId));
   const visitPhotos=(bk&&bk.visitPhotos)||[];
-  await dbUpdateOrder(bookId,{visit_date:visitDate,visit_notes:visitNotes,caution,visit_photos:visitPhotos});
-  if(bk){bk.visitDate=visitDate;bk.visitNotes=visitNotes;bk.caution=caution;}
+  await dbUpdateOrder(bookId,{visit_date:visitDate,visit_notes:visitNotes,caution,visit_photos:visitPhotos,visit_video:visitVideo});
+  if(bk){bk.visitDate=visitDate;bk.visitNotes=visitNotes;bk.caution=caution;bk.visitVideo=visitVideo;}
   const msg=document.getElementById('vi-msg-'+bookId);
   if(msg){msg.textContent='✅ 已儲存';setTimeout(()=>{msg.textContent='';showDetail(bookId);},800);}
 }
@@ -14064,6 +14071,7 @@ function buildVisitPaymentHTML(bk, total){
   var vDate=bk.visitDate||'';
   var vNotes=(bk.visitNotes||'').replace(/"/g,'&quot;');
   var vCaution=(bk.caution||'').replace(/"/g,'&quot;');
+  var vVideo=(bk.visitVideo||'').replace(/"/g,'&quot;');
   var vPhotos=bk.visitPhotos||[];
 
   // Build existing photos preview
@@ -14093,6 +14101,10 @@ function buildVisitPaymentHTML(bk, total){
     '<div style="margin-bottom:10px;">',
     '<div style="font-size:.74rem;font-weight:800;color:var(--tl);margin-bottom:4px;">注意事項</div>',
     '<textarea id="vi-caution-'+vid+'" rows="2" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid #51ABD6;border-radius:8px;font-family:inherit;font-size:.82rem;resize:vertical;outline:none;">'+vCaution+'</textarea>',
+    '</div>',
+    '<div style="margin-bottom:10px;">',
+    '<div style="font-size:.74rem;font-weight:800;color:var(--tl);margin-bottom:4px;">▶️ 進入飼主家教學影片（YouTube 連結，給保母看）</div>',
+    '<input id="vi-video-'+vid+'" type="url" value="'+vVideo+'" placeholder="貼上 YouTube 連結，保母端會直接顯示影片" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid #51ABD6;border-radius:8px;font-family:inherit;font-size:.82rem;outline:none;">',
     '</div>',
     // Photos section
     '<div style="margin-bottom:10px;">',

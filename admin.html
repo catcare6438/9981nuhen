@@ -797,10 +797,8 @@ function dbRowToOrder(r){
           <div class="ftab" onclick="filterOrders('已完成',this)">🎉 已完成</div>
           <div class="ftab" onclick="filterOrders('已取消',this)">✖ 已取消</div>
         </div>
-        <div class="search-row">
-          <input class="search-in" type="text" id="searchQ" placeholder="🔍 搜尋姓名、電話..." oninput="renderOrders()">
-          <button class="search-clear" onclick="clearSearch()">🗑 清除</button>
-        </div>
+        <input type="hidden" id="searchQ" value="">
+        <div id="orderChips" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;"></div>
         <div class="order-list" id="orderList"></div>
       </div>
 
@@ -1765,6 +1763,14 @@ function filterOrders(status,el){
   renderOrders();
 }
 function clearSearch(){document.getElementById('searchQ').value='';renderOrders();}
+function scrollToOrder(id){
+  var el=document.getElementById('oc-'+id);
+  if(!el)return;
+  el.scrollIntoView({behavior:'smooth',block:'start'});
+  var old=el.style.boxShadow;
+  el.style.boxShadow='0 0 0 3px var(--pk)';
+  setTimeout(function(){el.style.boxShadow=old;},1600);
+}
 
 function toggleOrderCard(id){
   const body=document.getElementById('body-'+id);
@@ -1995,6 +2001,14 @@ async function renderOrders(){
   });
 
   var b=activeB;
+  try{
+    var _oc=document.getElementById('orderChips');
+    if(_oc) _oc.innerHTML=b.map(function(x){
+      var pn=x.petName||((x.petData||[]).map(function(p){return p&&p.name;}).filter(Boolean).join('、'));
+      if(!x.ownerName||!pn) return '';
+      return '<button onclick="scrollToOrder(\''+x.id+'\')" style="padding:6px 14px;border:none;border-radius:20px;background:var(--pk2);color:#fff;font-weight:800;font-size:.78rem;cursor:pointer;">'+x.ownerName+' · 🐾'+pn+'</button>';
+    }).join('');
+  }catch(e){}
   const list=document.getElementById('orderList');
   if(!b.length){list.innerHTML='<div class="empty-msg">目前沒有符合的預約 🐾</div>';}
   const sCls={待確認:'b-wait',已確認:'b-ok',接案中:'b-active',服務中:'b-ok',已完成:'b-done',已取消:'b-cancel'};
@@ -8477,10 +8491,8 @@ function dbRowToOrder(r){
           <div class="ftab" onclick="filterOrders('已完成',this)">🎉 已完成</div>
           <div class="ftab" onclick="filterOrders('已取消',this)">✖ 已取消</div>
         </div>
-        <div class="search-row">
-          <input class="search-in" type="text" id="searchQ" placeholder="🔍 搜尋姓名、電話..." oninput="renderOrders()">
-          <button class="search-clear" onclick="clearSearch()">🗑 清除</button>
-        </div>
+        <input type="hidden" id="searchQ" value="">
+        <div id="orderChips" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;"></div>
         <div class="order-list" id="orderList"></div>
       </div>
 
@@ -9256,6 +9268,14 @@ function filterOrders(status,el){
   renderOrders();
 }
 function clearSearch(){document.getElementById('searchQ').value='';renderOrders();}
+function scrollToOrder(id){
+  var el=document.getElementById('oc-'+id);
+  if(!el)return;
+  el.scrollIntoView({behavior:'smooth',block:'start'});
+  var old=el.style.boxShadow;
+  el.style.boxShadow='0 0 0 3px var(--pk)';
+  setTimeout(function(){el.style.boxShadow=old;},1600);
+}
 
 function toggleOrderCard(id){
   const body=document.getElementById('body-'+id);
@@ -9312,6 +9332,14 @@ async function renderOrders(){
   });
 
   var b=activeB;
+  try{
+    var _oc=document.getElementById('orderChips');
+    if(_oc) _oc.innerHTML=b.map(function(x){
+      var pn=x.petName||((x.petData||[]).map(function(p){return p&&p.name;}).filter(Boolean).join('、'));
+      if(!x.ownerName||!pn) return '';
+      return '<button onclick="scrollToOrder(\''+x.id+'\')" style="padding:6px 14px;border:none;border-radius:20px;background:var(--pk2);color:#fff;font-weight:800;font-size:.78rem;cursor:pointer;">'+x.ownerName+' · 🐾'+pn+'</button>';
+    }).join('');
+  }catch(e){}
   const list=document.getElementById('orderList');
   if(!b.length){list.innerHTML='<div class="empty-msg">目前沒有符合的預約 🐾</div>';}
   const sCls={待確認:'b-wait',已確認:'b-ok',接案中:'b-active',服務中:'b-ok',已完成:'b-done',已取消:'b-cancel'};

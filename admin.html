@@ -1603,6 +1603,21 @@ function downloadPetFile(bk){
 
 // ── SLOT ASSIGNMENT HELPERS ──
 // assignedTo stores JSON: [{date,slot,sitter,transport}] or old string
+function _expandAssign(bk){
+  // 回傳指派清單；若訂單還是「原始日期時段」格式，先展開成每個日期×時段一筆（未指派），避免日期遺失
+  var cur=parseAssignments(bk.assignedTo);
+  if(cur.length)return cur;
+  var out=[];
+  try{
+    var p=JSON.parse(bk.assignedTo||'[]');
+    if(Array.isArray(p)){
+      p.forEach(function(d){
+        if(d&&d.date&&Array.isArray(d.slots)){d.slots.forEach(function(sl){out.push({date:d.date,slot:sl,sitter:'',transport:bk.transport||0});});}
+      });
+    }
+  }catch(e){}
+  return out;
+}
 function parseAssignments(assignedTo){
   if(!assignedTo) return [];
   if(assignedTo.startsWith('[')){
@@ -2070,7 +2085,7 @@ async function assignSlot(orderId, date, slot, sitter){
   const bk=(_bCache||[]).find(x=>String(x.id)===String(orderId));
   if(!bk){alert('找不到訂單');return;}
   clearOrdersCache();
-  const assigns=parseAssignments(bk.assignedTo);
+  const assigns=_expandAssign(bk);
   // Find existing entry for this date+slot
   const idx=assigns.findIndex(a=>a.date===date&&a.slot===slot);
   if(idx>=0){
@@ -5864,10 +5879,10 @@ function _askSlots(bookId){
   var bk=(typeof _bCache!=='undefined'?_bCache:[]).find(function(x){return String(x.id)===String(bookId);});
   var out={};
   try{
-    (parseAssignments(bk&&bk.assignedTo)||[]).forEach(function(a){
+    (bk?buildSlotList(bk):[]).forEach(function(a){
       if(!a||!a.date)return;
-      var sl=Array.isArray(a.slots)?a.slots:(a.slot?[a.slot]:[]);
-      out[a.date]=(out[a.date]||[]).concat(sl.filter(function(x){return out[a.date]?out[a.date].indexOf(x)<0:true;}));
+      out[a.date]=out[a.date]||[];
+      if(out[a.date].indexOf(a.slot)<0)out[a.date].push(a.slot);
     });
   }catch(e){}
   return out;
@@ -7073,7 +7088,7 @@ async function saveSitterTransport(btn){
   // 更新 assigned_to 裡該保母的 transport（不影響其他保母）
   var showInputId=btn.dataset.show;
   var showTransport=showInputId?document.getElementById(showInputId)?.checked!==false:true;
-  var assigns=parseAssignments(bk.assignedTo);
+  var assigns=_expandAssign(bk);
   var updated=false;
   assigns=assigns.map(function(a){
     if(a.sitter===sitter){updated=true;return Object.assign({},a,{transport:val,showTransport:showTransport});}
@@ -9062,6 +9077,21 @@ function downloadPetFile(bk){
 
 // ── SLOT ASSIGNMENT HELPERS ──
 // assignedTo stores JSON: [{date,slot,sitter,transport}] or old string
+function _expandAssign(bk){
+  // 回傳指派清單；若訂單還是「原始日期時段」格式，先展開成每個日期×時段一筆（未指派），避免日期遺失
+  var cur=parseAssignments(bk.assignedTo);
+  if(cur.length)return cur;
+  var out=[];
+  try{
+    var p=JSON.parse(bk.assignedTo||'[]');
+    if(Array.isArray(p)){
+      p.forEach(function(d){
+        if(d&&d.date&&Array.isArray(d.slots)){d.slots.forEach(function(sl){out.push({date:d.date,slot:sl,sitter:'',transport:bk.transport||0});});}
+      });
+    }
+  }catch(e){}
+  return out;
+}
 function parseAssignments(assignedTo){
   if(!assignedTo) return [];
   if(assignedTo.startsWith('[')){
@@ -9345,7 +9375,7 @@ async function assignSlot(orderId, date, slot, sitter){
   const bk=(_bCache||[]).find(x=>String(x.id)===String(orderId));
   if(!bk){alert('找不到訂單');return;}
   clearOrdersCache();
-  const assigns=parseAssignments(bk.assignedTo);
+  const assigns=_expandAssign(bk);
   // Find existing entry for this date+slot
   const idx=assigns.findIndex(a=>a.date===date&&a.slot===slot);
   if(idx>=0){
@@ -12732,10 +12762,10 @@ function _askSlots(bookId){
   var bk=(typeof _bCache!=='undefined'?_bCache:[]).find(function(x){return String(x.id)===String(bookId);});
   var out={};
   try{
-    (parseAssignments(bk&&bk.assignedTo)||[]).forEach(function(a){
+    (bk?buildSlotList(bk):[]).forEach(function(a){
       if(!a||!a.date)return;
-      var sl=Array.isArray(a.slots)?a.slots:(a.slot?[a.slot]:[]);
-      out[a.date]=(out[a.date]||[]).concat(sl.filter(function(x){return out[a.date]?out[a.date].indexOf(x)<0:true;}));
+      out[a.date]=out[a.date]||[];
+      if(out[a.date].indexOf(a.slot)<0)out[a.date].push(a.slot);
     });
   }catch(e){}
   return out;
@@ -13942,7 +13972,7 @@ async function saveSitterTransport(btn){
   // 更新 assigned_to 裡該保母的 transport（不影響其他保母）
   var showInputId=btn.dataset.show;
   var showTransport=showInputId?document.getElementById(showInputId)?.checked!==false:true;
-  var assigns=parseAssignments(bk.assignedTo);
+  var assigns=_expandAssign(bk);
   var updated=false;
   assigns=assigns.map(function(a){
     if(a.sitter===sitter){updated=true;return Object.assign({},a,{transport:val,showTransport:showTransport});}

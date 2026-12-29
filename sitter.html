@@ -629,7 +629,7 @@ function dbRowToOrder(r){
     ownerName:r.owner_name,ownerPhone:r.owner_phone,
     ownerLine:r.owner_line,ownerAddr:r.owner_addr,
     petData:parsePetData(r.pet_data),catCount:r.cat_count||0,dogCount:r.dog_count||0,
-    petNotes:r.pet_notes||'',visitDate:r.visit_date||'',visitNotes:r.visit_notes||'',caution:r.caution||'',visitPhotos:r.visit_photos||[],sitterExtraFees:r.sitter_extra_fees||[],
+    petNotes:r.pet_notes||'',visitDate:r.visit_date||'',visitNotes:r.visit_notes||'',caution:r.caution||'',visitVideo:r.visit_video||'',visitPhotos:r.visit_photos||[],sitterExtraFees:r.sitter_extra_fees||[],
     addonItems:(function(){try{var s=r.addon_items;return Array.isArray(s)?s:JSON.parse(s||'[]');}catch(e){return [];}}()),
     startDate:r.start_date,endDate:r.end_date,
     days:r.days||1,tpd:r.tpd||1,
@@ -1997,12 +1997,16 @@ async function pressLeave(bookId){
 }
 function buildVisitHtml(b){
   var photos=b.visitPhotos||[];
-  if(!b.visitDate&&!b.visitNotes&&!b.caution&&!photos.length) return '';
+  if(!b.visitDate&&!b.visitNotes&&!b.caution&&!photos.length&&!b.visitVideo) return '';
   var html='<div style="background:#F0F9FF;border:1.5px solid #7DD3FC;border-radius:12px;padding:10px 12px;font-size:.8rem;">';
   html+='<div style="font-size:.74rem;font-weight:900;color:#0369A1;margin-bottom:6px;">🏠 家訪資訊</div>';
   if(b.visitDate) html+='<div>📅 <strong>'+b.visitDate+'</strong></div>';
   if(b.visitNotes) html+='<div style="color:var(--tl);margin-top:3px;">📝 '+b.visitNotes.replace(/\n/g,'<br>')+'</div>';
   if(b.caution) html+='<div style="color:#C05000;margin-top:3px;">⚠️ '+b.caution.replace(/\n/g,'<br>')+'</div>';
+  if(b.visitVideo&&ytIdOf(b.visitVideo)){
+    html+='<div style="margin-top:8px;font-size:.74rem;font-weight:900;color:#0369A1;">▶️ 如何進入飼主家</div>'
+      +'<div style="position:relative;padding-top:56.25%;border-radius:10px;overflow:hidden;background:#000;margin-top:4px;"><iframe src="https://www.youtube.com/embed/'+ytIdOf(b.visitVideo)+'?rel=0&playsinline=1" style="position:absolute;inset:0;width:100%;height:100%;border:0;" allow="accelerometer;encrypted-media;picture-in-picture;fullscreen" allowfullscreen loading="lazy"></iframe></div>';
+  }
   if(photos.length){
     html+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">';
     photos.forEach(function(p){

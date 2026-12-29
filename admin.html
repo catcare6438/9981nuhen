@@ -6907,8 +6907,14 @@ function refreshAddonOpts(){
   if(Array.isArray(addonPrices)&&addonPrices.length){
     var names=addonPrices.map(function(a){return a.key||a.name||'';}).filter(Boolean);
     if(names.length) ADDON_OPTS=names;
+    addonPrices.forEach(function(a){
+      var k=a.key||a.name; if(!k) return;
+      ADDON_PRICE_MAP[k]=Number(a.price)||0;
+      ADDON_META[k]={emoji:a.emoji||'',per:a.per||'次',hasQty:a.hasQty!==false&&a.hasQty!==0&&a.hasQty!=='false'?!!a.hasQty:false};
+    });
   }
 }
+var ADDON_META = {};
 var ADDON_PRICE_MAP = {餵藥:50,點藥:50,擦藥:50,舒緩按摩:100,剪指甲:80,協助排便導尿:80};
 
 // 儲存所有訂單的附加服務編輯狀態
@@ -6949,8 +6955,13 @@ function buildAddonItemRow(bookId, idx, item){
   var petList=(bk&&bk.petData)?bk.petData.map(function(p,i){return '<option value="'+(p.name||'寵物'+(i+1))+'"'+(item.petName===p.name?' selected':'')+'>'+( p.name||'寵物'+(i+1))+'</option>';}).join(''):'';
   petList='<option value="">全部</option>'+petList;
 
-  var opts=ADDON_OPTS.map(function(o){
-    return '<option value="'+o+'"'+(o===item.name?' selected':'')+'>'+o+'</option>';
+  try{refreshAddonOpts();}catch(e){}
+  var _optNames=ADDON_OPTS.slice();
+  if(item.name&&_optNames.indexOf(item.name)<0) _optNames.push(item.name);
+  var opts=_optNames.map(function(o){
+    var m=ADDON_META[o]||{};
+    var lbl=(m.emoji?m.emoji+' ':'')+o+(ADDON_PRICE_MAP[o]!=null?'（$'+ADDON_PRICE_MAP[o]+'/'+(m.per||'次')+'）':'');
+    return '<option value="'+o+'"'+(o===item.name?' selected':'')+'>'+lbl+'</option>';
   }).join('');
 
   var slotHtml=['早','中','晚'].map(function(s){
@@ -13797,8 +13808,14 @@ function refreshAddonOpts(){
   if(Array.isArray(addonPrices)&&addonPrices.length){
     var names=addonPrices.map(function(a){return a.key||a.name||'';}).filter(Boolean);
     if(names.length) ADDON_OPTS=names;
+    addonPrices.forEach(function(a){
+      var k=a.key||a.name; if(!k) return;
+      ADDON_PRICE_MAP[k]=Number(a.price)||0;
+      ADDON_META[k]={emoji:a.emoji||'',per:a.per||'次',hasQty:a.hasQty!==false&&a.hasQty!==0&&a.hasQty!=='false'?!!a.hasQty:false};
+    });
   }
 }
+var ADDON_META = {};
 var ADDON_PRICE_MAP = {餵藥:50,點藥:50,擦藥:50,舒緩按摩:100,剪指甲:80,協助排便導尿:80};
 
 // 儲存所有訂單的附加服務編輯狀態
@@ -13839,8 +13856,13 @@ function buildAddonItemRow(bookId, idx, item){
   var petList=(bk&&bk.petData)?bk.petData.map(function(p,i){return '<option value="'+(p.name||'寵物'+(i+1))+'"'+(item.petName===p.name?' selected':'')+'>'+( p.name||'寵物'+(i+1))+'</option>';}).join(''):'';
   petList='<option value="">全部</option>'+petList;
 
-  var opts=ADDON_OPTS.map(function(o){
-    return '<option value="'+o+'"'+(o===item.name?' selected':'')+'>'+o+'</option>';
+  try{refreshAddonOpts();}catch(e){}
+  var _optNames=ADDON_OPTS.slice();
+  if(item.name&&_optNames.indexOf(item.name)<0) _optNames.push(item.name);
+  var opts=_optNames.map(function(o){
+    var m=ADDON_META[o]||{};
+    var lbl=(m.emoji?m.emoji+' ':'')+o+(ADDON_PRICE_MAP[o]!=null?'（$'+ADDON_PRICE_MAP[o]+'/'+(m.per||'次')+'）':'');
+    return '<option value="'+o+'"'+(o===item.name?' selected':'')+'>'+lbl+'</option>';
   }).join('');
 
   var slotHtml=['早','中','晚'].map(function(s){

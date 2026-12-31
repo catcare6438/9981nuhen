@@ -5818,6 +5818,8 @@ async function loadSitterLineBoxes(names){
       +'<span id="sm-code-'+q+'" style="font-size:.76rem;font-weight:800;color:#D68151;"></span></div>'
       +(bound?'<div id="sm-chat-'+q+'" style="margin-top:8px;max-height:170px;overflow-y:auto;background:#fff;border:1px solid #e0e0e0;border-radius:8px;padding:6px;font-size:.76rem;"></div>'
       +'<div style="display:flex;gap:6px;margin-top:6px;"><input id="sm-msg-in-'+q+'" placeholder="輸入要用官方 LINE 傳給保母的訊息…" onkeydown="if(event.key===\'Enter\')sitterLineSend(\''+q+'\')" style="flex:1;padding:6px 10px;border:1.5px solid #CDEEDB;border-radius:8px;font-size:.8rem;">'
+      +'<input type="file" id="sm-file-'+q+'" style="display:none" onchange="sitterLineSendFile(\''+q+'\',this)">'
+      +'<button title="傳送圖片／檔案" onclick="document.getElementById(\'sm-file-'+q+'\').click()" style="padding:6px 10px;background:#fff;border:1.5px solid #CDEEDB;border-radius:8px;font-size:.9rem;cursor:pointer;">📎</button>'
       +'<button onclick="sitterLineSend(\''+q+'\')" style="padding:6px 14px;background:#51D688;color:#fff;border:none;border-radius:8px;font-size:.78rem;font-weight:800;cursor:pointer;">傳送</button>'
       +'<button onclick="sitterLineChat(\''+q+'\')" style="padding:6px 10px;background:#fff;border:1.5px solid #CDEEDB;border-radius:8px;font-size:.74rem;cursor:pointer;">↻</button></div>':'')
       +'</div>';
@@ -5847,7 +5849,7 @@ async function sitterLineChat(q){
     box.innerHTML=arr.map(function(m){
       var out=m.dir==='out';
       return '<div style="display:flex;justify-content:'+(out?'flex-end':'flex-start')+';margin-bottom:4px;"><div style="max-width:80%;padding:5px 9px;border-radius:10px;background:'+(out?'#D7F7E0':'#F1F1F1')+';white-space:pre-wrap;">'
-        +(m.bookId?'<div style="font-size:.66rem;color:#888;">訂單 #'+_sx(m.bookId)+'</div>':'')+_sx(m.text)+'<div style="font-size:.64rem;color:#999;text-align:right;">'+_sFmt(m.ts)+'</div></div></div>';
+        +(m.bookId?'<div style="font-size:.66rem;color:#888;">訂單 #'+_sx(m.bookId)+'</div>':'')+(m.fileUrl?(m.isImage?'<a href="'+_sx(m.fileUrl)+'" target="_blank"><img src="'+_sx(m.fileUrl)+'" style="max-width:140px;max-height:140px;border-radius:6px;display:block;margin-bottom:3px;"></a>':'<a href="'+_sx(m.fileUrl)+'" target="_blank" style="color:#2a7;">📎 '+_sx(m.fileName||'檔案')+'</a><br>'):'')+_sx(m.text)+'<div style="font-size:.64rem;color:#999;text-align:right;">'+_sFmt(m.ts)+'</div></div></div>';
     }).join('');
     box.scrollTop=box.scrollHeight;
   }catch(e){box.textContent='讀取失敗';}
@@ -5861,6 +5863,21 @@ async function sitterLineSend(q){
     if(!r.ok)throw new Error(r.error||'失敗');
     inp.value='';sitterLineChat(q);
   }catch(e){alert('傳送失敗：'+e.message);}
+}
+async function sitterLineSendFile(q,inp){
+  var f=inp.files&&inp.files[0]; if(!f)return;
+  if(f.size>10*1024*1024){alert('檔案過大（上限 10MB）');inp.value='';return;}
+  var isImg=/^image\/(jpeg|png)$/.test(f.type);
+  if(!confirm('傳送「'+f.name+'」給保母？'+(isImg?'':'\n（非 JPG/PNG 圖片將以下載連結傳送）')))return;
+  var textIn=document.getElementById('sm-msg-in-'+q);
+  try{
+    var url=await uploadFileToR2(f);
+    var r=await (await fetch(SLINE_API+'/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:decodeURIComponent(q),text:(textIn&&textIn.value||'').trim(),fileUrl:url,fileName:f.name,isImage:isImg})})).json();
+    if(!r.ok)throw new Error(r.error||'失敗');
+    if(textIn)textIn.value='';
+    sitterLineChat(q);
+  }catch(e){alert('傳送失敗：'+e.message);}
+  inp.value='';
 }
 // 訂單下方「保母」鈕：選保母 → 推播案件資訊（可接案／沒空檔）
 async function openSitterAsk(bookId){
@@ -12732,6 +12749,8 @@ async function loadSitterLineBoxes(names){
       +'<span id="sm-code-'+q+'" style="font-size:.76rem;font-weight:800;color:#D68151;"></span></div>'
       +(bound?'<div id="sm-chat-'+q+'" style="margin-top:8px;max-height:170px;overflow-y:auto;background:#fff;border:1px solid #e0e0e0;border-radius:8px;padding:6px;font-size:.76rem;"></div>'
       +'<div style="display:flex;gap:6px;margin-top:6px;"><input id="sm-msg-in-'+q+'" placeholder="輸入要用官方 LINE 傳給保母的訊息…" onkeydown="if(event.key===\'Enter\')sitterLineSend(\''+q+'\')" style="flex:1;padding:6px 10px;border:1.5px solid #CDEEDB;border-radius:8px;font-size:.8rem;">'
+      +'<input type="file" id="sm-file-'+q+'" style="display:none" onchange="sitterLineSendFile(\''+q+'\',this)">'
+      +'<button title="傳送圖片／檔案" onclick="document.getElementById(\'sm-file-'+q+'\').click()" style="padding:6px 10px;background:#fff;border:1.5px solid #CDEEDB;border-radius:8px;font-size:.9rem;cursor:pointer;">📎</button>'
       +'<button onclick="sitterLineSend(\''+q+'\')" style="padding:6px 14px;background:#51D688;color:#fff;border:none;border-radius:8px;font-size:.78rem;font-weight:800;cursor:pointer;">傳送</button>'
       +'<button onclick="sitterLineChat(\''+q+'\')" style="padding:6px 10px;background:#fff;border:1.5px solid #CDEEDB;border-radius:8px;font-size:.74rem;cursor:pointer;">↻</button></div>':'')
       +'</div>';
@@ -12761,7 +12780,7 @@ async function sitterLineChat(q){
     box.innerHTML=arr.map(function(m){
       var out=m.dir==='out';
       return '<div style="display:flex;justify-content:'+(out?'flex-end':'flex-start')+';margin-bottom:4px;"><div style="max-width:80%;padding:5px 9px;border-radius:10px;background:'+(out?'#D7F7E0':'#F1F1F1')+';white-space:pre-wrap;">'
-        +(m.bookId?'<div style="font-size:.66rem;color:#888;">訂單 #'+_sx(m.bookId)+'</div>':'')+_sx(m.text)+'<div style="font-size:.64rem;color:#999;text-align:right;">'+_sFmt(m.ts)+'</div></div></div>';
+        +(m.bookId?'<div style="font-size:.66rem;color:#888;">訂單 #'+_sx(m.bookId)+'</div>':'')+(m.fileUrl?(m.isImage?'<a href="'+_sx(m.fileUrl)+'" target="_blank"><img src="'+_sx(m.fileUrl)+'" style="max-width:140px;max-height:140px;border-radius:6px;display:block;margin-bottom:3px;"></a>':'<a href="'+_sx(m.fileUrl)+'" target="_blank" style="color:#2a7;">📎 '+_sx(m.fileName||'檔案')+'</a><br>'):'')+_sx(m.text)+'<div style="font-size:.64rem;color:#999;text-align:right;">'+_sFmt(m.ts)+'</div></div></div>';
     }).join('');
     box.scrollTop=box.scrollHeight;
   }catch(e){box.textContent='讀取失敗';}
@@ -12775,6 +12794,21 @@ async function sitterLineSend(q){
     if(!r.ok)throw new Error(r.error||'失敗');
     inp.value='';sitterLineChat(q);
   }catch(e){alert('傳送失敗：'+e.message);}
+}
+async function sitterLineSendFile(q,inp){
+  var f=inp.files&&inp.files[0]; if(!f)return;
+  if(f.size>10*1024*1024){alert('檔案過大（上限 10MB）');inp.value='';return;}
+  var isImg=/^image\/(jpeg|png)$/.test(f.type);
+  if(!confirm('傳送「'+f.name+'」給保母？'+(isImg?'':'\n（非 JPG/PNG 圖片將以下載連結傳送）')))return;
+  var textIn=document.getElementById('sm-msg-in-'+q);
+  try{
+    var url=await uploadFileToR2(f);
+    var r=await (await fetch(SLINE_API+'/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:decodeURIComponent(q),text:(textIn&&textIn.value||'').trim(),fileUrl:url,fileName:f.name,isImage:isImg})})).json();
+    if(!r.ok)throw new Error(r.error||'失敗');
+    if(textIn)textIn.value='';
+    sitterLineChat(q);
+  }catch(e){alert('傳送失敗：'+e.message);}
+  inp.value='';
 }
 // 訂單下方「保母」鈕：選保母 → 推播案件資訊（可接案／沒空檔）
 async function openSitterAsk(bookId){

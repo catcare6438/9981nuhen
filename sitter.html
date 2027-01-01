@@ -2236,6 +2236,7 @@ async function renderHistList(reps){
           <div style="font-size:.78rem;color:var(--tm);margin-top:2px;font-weight:700;">📋 ${r.bookName}　🐾 共 ${r.petReports?.length||0} 隻</div>
         </div>
         <div style="display:flex;gap:6px;">
+          <label class="abtn" style="font-size:.74rem;padding:6px 12px;background:#FFF8E1;border:1.5px solid #FFD54F;color:#B8860B;cursor:pointer;">📸 補照片<input type="file" accept="image/*" multiple style="display:none;" onchange="quickAddReportPhotos(${r.ts},this)"></label>
           <button class="abtn" style="font-size:.74rem;padding:6px 12px;background:var(--pk4);border:1.5px solid var(--pk3);color:var(--pk);" onclick="openEditReport(${r.ts})">✏️ 編輯</button>
           <button class="abtn ab-g" onclick="exportSingleReport(${r.ts})" style="font-size:.74rem;padding:6px 12px;">📄 匯出明細</button>
           <button class="abtn" onclick="deleteReport(${r.ts})" style="font-size:.74rem;padding:6px 12px;background:#FFF5F5;border-color:#FFBDBD;color:#E05252;">🗑️ 刪除</button>
@@ -2568,6 +2569,46 @@ async function saveEditReport(){
   }finally{
     if(btn){btn.textContent='💾 儲存';btn.disabled=false;}
   }
+}
+
+async function quickAddReportPhotos(ts,input){
+  var files=Array.from(input.files||[]);
+  if(!files.length) return;
+  try{
+    var allRep=await getReps();
+    var rep=allRep.find(function(x){return String(x.ts)===String(ts);});
+    if(!rep){alert('找不到回報記錄');return;}
+    var urls=(rep.petPhotos||[]).map(function(p){return typeof p==='string'?p:(p.url||p.dataUrl||'');}).filter(Boolean);
+    var added=0;
+    for(var i=0;i<files.length;i++){
+      var dataUrl=await new Promise(function(res,rej){
+        var fr=new FileReader();
+        fr.onerror=rej;
+        fr.onload=function(e){
+          var img=new Image();
+          img.onerror=rej;
+          img.onload=function(){
+            var max=1200,w=img.width,h=img.height;
+            if(w>max){h=Math.round(h*max/w);w=max;}
+            if(h>max){w=Math.round(w*max/h);h=max;}
+            var c=document.createElement('canvas');c.width=w;c.height=h;
+            c.getContext('2d').drawImage(img,0,0,w,h);
+            res(c.toDataURL('image/jpeg',0.82));
+          };
+          img.src=e.target.result;
+        };
+        fr.readAsDataURL(files[i]);
+      });
+      var u=await uploadImageToR2(dataUrl,'pet-'+Date.now()+'-'+i+'.jpg');
+      urls.push(u); added++;
+    }
+    await dbUpdateReport(ts,{pet_photos:urls});
+    if(typeof clearOrdersCache==='function') clearOrdersCache();
+    _allReportsCache=null; _allReportsCacheTime=0;
+    alert('✅ 已補上 '+added+' 張照片，飼主端會同步看到');
+    renderCases();
+  }catch(e){alert('補照片失敗：'+e.message);}
+  input.value='';
 }
 
 async function deleteReport(ts){

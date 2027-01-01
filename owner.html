@@ -1645,6 +1645,7 @@ async function submitOwnerReview(){
       if(cpDatesEl) cpDatesEl.textContent='有效期限：'+expiryStr+' 前';
     }
     cpBox.style.display='block';
+    try{showGoogleReviewPrompt(rating,best,comment);}catch(e){}
 
     // 清除好評快取（不重新渲染整頁）
     _reviewsCache=null;_reviewsCacheTime=0;
@@ -1944,7 +1945,43 @@ async function submitReviewFor(bookId){
   }
 
   alert('🎉 感謝您的好評！$30 折抵券碼：'+code);
+  try{showGoogleReviewPrompt(rating,best,comment);}catch(e){}
 }
+
+// ── 好評送出後：引導到 Google 評論區（文字自動複製，貼上即可）──
+async function showGoogleReviewPrompt(rating,best,comment){
+  var url='';
+  try{
+    var rows=await (await fetch('https://catwoli-api.catwoli6644.workers.dev/site_settings',{cache:'no-store'})).json();
+    (Array.isArray(rows)?rows:[]).forEach(function(r){
+      if(r.key!=='google_review_url') return;
+      var v=r.value; if(typeof v==='string'){try{v=JSON.parse(v);}catch(e){}}
+      url=(v&&v.url)||(typeof v==='string'?v:'')||'';
+    });
+  }catch(e){}
+  if(!/^https?:\/\//.test(url)) return;
+  var text=[comment,best?('最滿意：'+best):''].filter(Boolean).join('\n');
+  var old=document.getElementById('gRevOv'); if(old) old.remove();
+  var ov=document.createElement('div');
+  ov.id='gRevOv';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100000;display:flex;align-items:center;justify-content:center;padding:18px;';
+  var box=document.createElement('div');
+  box.style.cssText='background:#fff;border-radius:18px;max-width:360px;width:100%;padding:20px;text-align:center;';
+  box.innerHTML='<div style="font-size:1.8rem;">⭐</div><div style="font-weight:900;color:#D55373;font-size:1.05rem;margin:4px 0 8px;">也把好評留在 Google 吧！</div>'
+    +'<div style="font-size:.82rem;color:#666;line-height:1.7;margin-bottom:10px;">您的好評會自動複製，到 Google 評論頁貼上送出，就能幫助更多毛爸媽找到貓窩裏 🐾</div>'
+    +'<textarea id="gRevText" style="width:100%;height:90px;border:1.5px solid #eee;border-radius:10px;padding:8px;font-size:.84rem;box-sizing:border-box;"></textarea>'
+    +'<button id="gRevGo" style="margin-top:10px;width:100%;padding:11px;border:none;border-radius:12px;background:#4285F4;color:#fff;font-weight:800;font-size:.95rem;cursor:pointer;">📋 複製好評並前往 Google 留言</button>'
+    +'<button id="gRevClose" style="margin-top:8px;width:100%;padding:9px;border:none;background:none;color:#999;font-size:.82rem;cursor:pointer;">下次再說</button>';
+  ov.appendChild(box); document.body.appendChild(ov);
+  document.getElementById('gRevText').value=text;
+  document.getElementById('gRevClose').onclick=function(){ov.remove();};
+  document.getElementById('gRevGo').onclick=function(){
+    var t=document.getElementById('gRevText').value;
+    var go=function(){ window.open(url,'_blank'); ov.remove(); };
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(go,go); } else { go(); }
+  };
+}
+
 
 
 function renderReport(r){

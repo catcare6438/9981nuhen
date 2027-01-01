@@ -5137,6 +5137,9 @@ async function loadReviewsMgmt(){
     var data=await res.json();
     var reviews=Array.isArray(data)?data:[];
     reviews.sort(function(a,b){return (b.ts||0)-(a.ts||0);});
+    var _ggl={};
+    try{var _cps=await (await fetch('https://catwoli-api.catwoli6644.workers.dev/coupons')).json();
+      (Array.isArray(_cps)?_cps:[]).forEach(function(c){if(c.source==='review_google') _ggl[String(c.book_id||'')]=c.code;});}catch(e){}
     if(!reviews.length){
       el.innerHTML='<div style="color:var(--tl);padding:20px;text-align:center;">尚無好評資料</div>';
       return;
@@ -5160,6 +5163,9 @@ async function loadReviewsMgmt(){
         +(r.best?'<div style="font-size:.78rem;color:var(--pk);font-weight:700;margin-bottom:4px;">💝 '+r.best+'</div>':'')
         +(r.comment?'<div style="font-size:.82rem;color:var(--t);line-height:1.6;">「'+r.comment+'」</div>':'')
         +(r.sitter?'<div style="font-size:.74rem;color:var(--tl);margin-top:4px;">保母：'+r.sitter+'</div>':'')
+        +(_ggl[String(r.book_id||'')]
+          ?'<div style="margin-top:8px;font-size:.76rem;font-weight:800;color:#397F6B;">🌟 已確認 Google 評論，加碼券：'+_ggl[String(r.book_id||'')]+'</div>'
+          :(r.book_id?'<button data-bid="'+r.book_id+'" onclick="giveGoogleBonus(this.dataset.bid,this)" style="margin-top:8px;padding:6px 12px;background:#4285F4;color:#fff;border:none;border-radius:8px;font-weight:800;font-size:.76rem;cursor:pointer;">🌟 確認已留 Google 評論，發加碼 $20 券</button>':''))
         +'</div>';
     }
 
@@ -5178,6 +5184,22 @@ async function loadReviewsMgmt(){
   }
 }
 
+async function giveGoogleBonus(bookId,btn){
+  if(!confirm('確認此飼主已在 Google 留下評論？確認後會發 $20 加碼券並用 LINE 通知飼主。')) return;
+  if(btn){btn.disabled=true;btn.textContent='處理中…';}
+  try{
+    var code='GGL'+Math.random().toString(36).toUpperCase().substring(2,8);
+    var ex=new Date();ex.setMonth(ex.getMonth()+3);
+    var exs=ex.toISOString().slice(0,10);
+    var r=await fetch('https://catwoli-api.catwoli6644.workers.dev/coupons',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({code:code,amount:20,discount:20,book_id:String(bookId),expired_at:exs,used:false,source:'review_google'})});
+    var j=await r.json(); if(j&&j.error) throw new Error(j.error);
+    var n={};
+    try{n=await (await fetch('https://catwoli-api.catwoli6644.workers.dev/send-google-bonus',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bookId:String(bookId),code:code,amount:20,expire:exs})})).json();}catch(e){}
+    alert(n&&n.ok?'✅ 已發券 '+code+' 並通知飼主':'✅ 已發券 '+code+'\n（LINE 未送出：'+((n&&(n.reason||n.error))||'未知')+'，請自行告知飼主）');
+    loadReviewsMgmt();
+  }catch(e){alert('發券失敗：'+e.message); if(btn){btn.disabled=false;btn.textContent='🌟 確認已留 Google 評論，發加碼 $20 券';}}
+}
 async function approveReview(id){
   try{
     var r=await fetch('https://catwoli-api.catwoli6644.workers.dev/reviews?id='+encodeURIComponent(String(id)),{
@@ -12082,6 +12104,9 @@ async function loadReviewsMgmt(){
     var data=await res.json();
     var reviews=Array.isArray(data)?data:[];
     reviews.sort(function(a,b){return (b.ts||0)-(a.ts||0);});
+    var _ggl={};
+    try{var _cps=await (await fetch('https://catwoli-api.catwoli6644.workers.dev/coupons')).json();
+      (Array.isArray(_cps)?_cps:[]).forEach(function(c){if(c.source==='review_google') _ggl[String(c.book_id||'')]=c.code;});}catch(e){}
     if(!reviews.length){
       el.innerHTML='<div style="color:var(--tl);padding:20px;text-align:center;">尚無好評資料</div>';
       return;
@@ -12105,6 +12130,9 @@ async function loadReviewsMgmt(){
         +(r.best?'<div style="font-size:.78rem;color:var(--pk);font-weight:700;margin-bottom:4px;">💝 '+r.best+'</div>':'')
         +(r.comment?'<div style="font-size:.82rem;color:var(--t);line-height:1.6;">「'+r.comment+'」</div>':'')
         +(r.sitter?'<div style="font-size:.74rem;color:var(--tl);margin-top:4px;">保母：'+r.sitter+'</div>':'')
+        +(_ggl[String(r.book_id||'')]
+          ?'<div style="margin-top:8px;font-size:.76rem;font-weight:800;color:#397F6B;">🌟 已確認 Google 評論，加碼券：'+_ggl[String(r.book_id||'')]+'</div>'
+          :(r.book_id?'<button data-bid="'+r.book_id+'" onclick="giveGoogleBonus(this.dataset.bid,this)" style="margin-top:8px;padding:6px 12px;background:#4285F4;color:#fff;border:none;border-radius:8px;font-weight:800;font-size:.76rem;cursor:pointer;">🌟 確認已留 Google 評論，發加碼 $20 券</button>':''))
         +'</div>';
     }
 
@@ -12123,6 +12151,22 @@ async function loadReviewsMgmt(){
   }
 }
 
+async function giveGoogleBonus(bookId,btn){
+  if(!confirm('確認此飼主已在 Google 留下評論？確認後會發 $20 加碼券並用 LINE 通知飼主。')) return;
+  if(btn){btn.disabled=true;btn.textContent='處理中…';}
+  try{
+    var code='GGL'+Math.random().toString(36).toUpperCase().substring(2,8);
+    var ex=new Date();ex.setMonth(ex.getMonth()+3);
+    var exs=ex.toISOString().slice(0,10);
+    var r=await fetch('https://catwoli-api.catwoli6644.workers.dev/coupons',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({code:code,amount:20,discount:20,book_id:String(bookId),expired_at:exs,used:false,source:'review_google'})});
+    var j=await r.json(); if(j&&j.error) throw new Error(j.error);
+    var n={};
+    try{n=await (await fetch('https://catwoli-api.catwoli6644.workers.dev/send-google-bonus',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bookId:String(bookId),code:code,amount:20,expire:exs})})).json();}catch(e){}
+    alert(n&&n.ok?'✅ 已發券 '+code+' 並通知飼主':'✅ 已發券 '+code+'\n（LINE 未送出：'+((n&&(n.reason||n.error))||'未知')+'，請自行告知飼主）');
+    loadReviewsMgmt();
+  }catch(e){alert('發券失敗：'+e.message); if(btn){btn.disabled=false;btn.textContent='🌟 確認已留 Google 評論，發加碼 $20 券';}}
+}
 async function approveReview(id){
   try{
     var r=await fetch('https://catwoli-api.catwoli6644.workers.dev/reviews?id='+encodeURIComponent(String(id)),{

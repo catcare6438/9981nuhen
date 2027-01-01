@@ -1976,12 +1976,26 @@ async function pressArrive(bookId){
   }
 }
 
+function _showLeaveReminder(){
+  var old=document.getElementById('leaveRemindOv'); if(old) old.remove();
+  var ov=document.createElement('div');
+  ov.id='leaveRemindOv';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100001;display:flex;align-items:center;justify-content:center;padding:18px;';
+  ov.innerHTML='<div style="background:#fff;border-radius:18px;max-width:340px;width:100%;padding:22px 20px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.25);">'
+    +'<div style="font-size:2rem;">🎒</div>'
+    +'<div style="font-weight:900;font-size:1.05rem;color:#D55373;margin:6px 0 10px;">離開前請再確認</div>'
+    +'<div style="text-align:left;font-size:.92rem;line-height:1.9;color:#444;">'
+    +'☑️ 個人物品有沒有遺漏？<br>☑️ 飼主家鑰匙／磁扣有沒有帶走或歸位？<br>☑️ 門窗、門鎖是否已確實鎖好？</div>'
+    +'<button onclick="document.getElementById(\'leaveRemindOv\').remove()" style="margin-top:16px;width:100%;padding:11px;border:none;border-radius:12px;background:#E8799F;color:#fff;font-weight:800;font-size:.95rem;cursor:pointer;">我確認過了 🐾</button></div>';
+  document.body.appendChild(ov);
+}
 async function pressLeave(bookId){
   var now=new Date();
   var timeStr=now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0');
   _checkinState[bookId]='left';
   _saveCheckinState();
   _showCheckinFeedback(bookId, 'leave');
+  _showLeaveReminder();
   try{
     var leaveRes=await fetch('https://catwoli-api.catwoli6644.workers.dev/notify',{
       method:'POST',
@@ -3298,7 +3312,19 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 
 // ── SUBMIT ──
+var _reportSubmitting=false;
 async function submitReport(){
+  if(_reportSubmitting) return;
+  _reportSubmitting=true;
+  var ov=document.createElement('div');
+  ov.id='rptBusyOv';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100000;display:flex;align-items:center;justify-content:center;';
+  ov.innerHTML='<div style="background:#fff;border-radius:16px;padding:22px 28px;font-weight:800;color:#D55373;text-align:center;">⏳ 回報送出中…<div style="font-size:.78rem;color:#888;font-weight:600;margin-top:6px;">請稍候，先不要點其他訂單</div></div>';
+  document.body.appendChild(ov);
+  try{ await _submitReportInner(); }
+  finally{ _reportSubmitting=false; var o=document.getElementById('rptBusyOv'); if(o) o.remove(); }
+}
+async function _submitReportInner(){
   console.log('[sitter v1781316809] submitReport called');
   savePetData(activePetIdx);
   const services=Array.from(document.querySelectorAll('#svcChecks input:checked')).map(c=>c.value);
@@ -3394,7 +3420,7 @@ async function submitReport(){
   }
 
   // ── 自動推播 LINE 通知給飼主 ──
-  console.log('[LINE] 開始推播通知 bookId='+currentBookId);
+  console.log('[LINE] 開始推播通知 bookId='+r.bookId);
   (async function(){
     try{
       // 照片已在 dbInsertReport 前上傳完成，直接使用 photoUrls / cleanUrls
@@ -3404,7 +3430,7 @@ async function submitReport(){
         method:'POST',
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({
-          bookId:   String(currentBookId),
+          bookId:   String(r.bookId),
           sitter:   ME.name,
           date:     document.getElementById('rDate').value,
           timeStart:document.getElementById('rTimeStart').value,

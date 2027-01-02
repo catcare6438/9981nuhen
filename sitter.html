@@ -1513,7 +1513,7 @@ async function renderCases(){
   const cl=document.getElementById('caseList');
   if(!myCases.length){cl.innerHTML=`<div class="empty">目前沒有指派案件 🐾<br>請等待管理員指派</div>`;return;}
   const sCls={待確認:'bw',已確認:'bg',服務中:'bg',已完成:'bd'};
-  cl.innerHTML=myCases.sort((a,z)=>z.id-a.id).map(b=>{
+  cl.innerHTML=_sortCasesByDate(myCases).map(b=>{
     const sessions=(b.days||0)*(b.tpd||1);
     const sal=calcSitterSalary(b).total;
     const rCount=(_repsMap[b.id]||[]).length;
@@ -1954,7 +1954,76 @@ function _showCheckinFeedback(bookId, type){
   setTimeout(function(){ toast.remove(); }, 3000);
 }
 
-async function pressArrive(bookId){
+function _todayStrLocal(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+// 依「我的接案日期」排序：最近要去的在最上面，已過期的排後面
+function _sortCasesByDate(list){
+  var t=_todayStr_safe();
+  function key(b){
+    var ds=[];
+    try{ getMySlots(b,ME.name).forEach(function(x){ if(x.date) ds.push(x.date); }); }catch(e){}
+    if(!ds.length && b.startDate) ds=[b.startDate];
+    ds.sort();
+    var up=ds.filter(function(d){return d>=t;});
+    if(up.length) return {g:0,d:up[0]};
+    return {g:1,d:ds.length?ds[ds.length-1]:'0000-00-00'};
+  }
+  return list.slice().sort(function(a,z){
+    var ka=key(a),kz=key(z);
+    if(ka.g!==kz.g) return ka.g-kz.g;
+    if(ka.g===0) return ka.d<kz.d?-1:ka.d>kz.d?1:0;
+    return ka.d<kz.d?1:ka.d>kz.d?-1:0;
+  });
+}
+function _todayStr_safe(){return _todayStrLocal();}
+var _arrivePending={};
+async function _checkinGuard(kind,bookId,go){
+  var key=kind+bookId;
+  if(_arrivePending[key]) return;
+  var list=[]; try{ list=await getB(); }catch(e){}
+  var b=(list||[]).find(function(x){return String(x.id)===String(bookId);})||{};
+  var t=_todayStrLocal();
+  var SL={morning:'早上 8:00～12:00',noon:'中午 12:00～16:00',evening:'晚上 17:00～21:00'};
+  var mine=[]; try{ mine=getMySlots(b,ME.name).filter(function(x){return !x.date||x.date===t;}); }catch(e){}
+  var pets=''; try{ pets=(b.petData||[]).map(function(p){return p&&p.name;}).filter(Boolean).join('、'); }catch(e){}
+  var isLeave=(kind==='leave');
+  var warns=[];
+  if(!mine.length) warns.push('這張訂單今天沒有安排你。');
+  if(isLeave && _checkinState[bookId]!=='arrived') warns.push('你還沒有按「我已抵達」。');
+  var old=document.getElementById('checkinConfirmOv'); if(old) old.remove();
+  var ov=document.createElement('div');
+  ov.id='checkinConfirmOv';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100002;display:flex;align-items:center;justify-content:center;padding:18px;';
+  var esc=function(x){return String(x||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');};
+  ov.innerHTML='<div style="background:#fff;border-radius:18px;max-width:340px;width:100%;padding:20px;">'
+    +'<div style="font-weight:900;font-size:1.05rem;color:#D55373;text-align:center;margin-bottom:10px;">'+(isLeave?'🔴 確認結束哪一戶？':'🔵 確認抵達哪一戶？')+'</div>'
+    +'<div style="background:#F7F7F7;border-radius:12px;padding:12px 14px;font-size:.95rem;line-height:1.9;color:#333;">'
+    +'👤 飼主：<b>'+esc(b.ownerName||'')+'</b><br>🐾 毛孩：<b>'+esc(pets||'—')+'</b><br>'
+    +'🗓 今日班次：'+(mine.length?mine.map(function(x){return esc(SL[x.slot]||x.slot||'');}).join('、'):'<b style="color:#DC2626;">今天沒有你的班！</b>')
+    +'</div>'
+    +(warns.length?'<div style="margin-top:10px;padding:9px 12px;background:#FEF2F2;border:1.5px solid #FCA5A5;border-radius:10px;color:#B91C1C;font-size:.82rem;font-weight:800;">⚠️ '+warns.join('<br>⚠️ ')+'<br>如果按錯了，請按「不是這一單」，以免打擾飼主。</div>':'')
+    +'<div style="display:flex;gap:10px;margin-top:14px;">'
+    +'<button id="ckNo" style="flex:1;padding:12px;border:1.5px solid #ddd;background:#fff;border-radius:12px;font-weight:800;font-size:.88rem;cursor:pointer;">不是這一單</button>'
+    +'<button id="ckYes" style="flex:1;padding:12px;border:none;background:'+(isLeave?'#DC2626':'#2563EB')+';color:#fff;border-radius:12px;font-weight:800;font-size:.88rem;cursor:pointer;">確認，就是這戶</button></div></div>';
+  document.body.appendChild(ov);
+  document.getElementById('ckNo').onclick=function(){ov.remove();};
+  document.getElementById('ckYes').onclick=function(){
+    ov.remove();
+    _arrivePending[key]=true;
+    var bar=document.createElement('div');
+    bar.style.cssText='position:fixed;left:12px;right:12px;bottom:18px;background:#1F2937;color:#fff;border-radius:14px;padding:12px 14px;z-index:100003;display:flex;align-items:center;gap:10px;font-size:.86rem;box-shadow:0 6px 20px rgba(0,0,0,.35);';
+    var n=8;
+    bar.innerHTML='<div style="flex:1;">即將通知 <b>'+esc(b.ownerName||'飼主')+'</b> '+(isLeave?'照顧已結束':'你已抵達')+'…<b id="ckCnt">'+n+'</b> 秒</div><button id="ckUndo" style="border:none;background:#fff;color:#DC2626;border-radius:10px;padding:8px 14px;font-weight:900;cursor:pointer;">取消</button>';
+    document.body.appendChild(bar);
+    var tm=setInterval(function(){
+      n--; var c=document.getElementById('ckCnt'); if(c) c.textContent=n;
+      if(n<=0){ clearInterval(tm); bar.remove(); delete _arrivePending[key]; go(bookId); }
+    },1000);
+    document.getElementById('ckUndo').onclick=function(){ clearInterval(tm); bar.remove(); delete _arrivePending[key]; };
+  };
+}
+function pressArrive(bookId){ return _checkinGuard('arrive',bookId,_doArrive); }
+function pressLeave(bookId){ return _checkinGuard('leave',bookId,_doLeave); }
+async function _doArrive(bookId){
   var now=new Date();
   var timeStr=now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0');
   _checkinState[bookId]='arrived';
@@ -1989,7 +2058,7 @@ function _showLeaveReminder(){
     +'<button onclick="document.getElementById(\'leaveRemindOv\').remove()" style="margin-top:16px;width:100%;padding:11px;border:none;border-radius:12px;background:#E8799F;color:#fff;font-weight:800;font-size:.95rem;cursor:pointer;">我確認過了 🐾</button></div>';
   document.body.appendChild(ov);
 }
-async function pressLeave(bookId){
+async function _doLeave(bookId){
   var now=new Date();
   var timeStr=now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0');
   _checkinState[bookId]='left';

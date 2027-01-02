@@ -6126,11 +6126,42 @@ async function addNewSitter(){
     alert('新增失敗：'+e.message);
   }
 }
+var _vvInp='width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid #51ABD6;border-radius:8px;font-family:inherit;font-size:.82rem;outline:none;';
+function _vvParse(v){
+  if(!v) return [];
+  if(typeof v==='string'){
+    var t=v.trim(); if(!t) return [];
+    if(t.charAt(0)==='['){ try{ var a=JSON.parse(t); return (Array.isArray(a)?a:[]).map(function(x){return {t:x.t||x.title||'',u:x.u||x.url||''};}).filter(function(x){return x.u;}); }catch(e){} }
+    return [{t:'進入飼主家教學',u:t}];
+  }
+  if(Array.isArray(v)) return v;
+  return [];
+}
+function _vvRow(t,u){
+  var esc=function(x){return String(x||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');};
+  return '<div class="vv-row" style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">'
+    +'<input class="vv-t" type="text" value="'+esc(t)+'" placeholder="影片名稱（例：進入飼主家）" style="'+_vvInp+'flex:0 0 36%;">'
+    +'<input class="vv-u" type="url" value="'+esc(u)+'" placeholder="YouTube 連結" style="'+_vvInp+'flex:1;min-width:0;">'
+    +'<button type="button" onclick="this.parentNode.remove()" style="border:none;background:#FFF0F0;color:#D05858;border-radius:8px;padding:6px 10px;font-weight:900;cursor:pointer;">✕</button></div>';
+}
+function vvAdd(id){
+  var box=document.getElementById('vi-vlist-'+id); if(!box) return;
+  box.insertAdjacentHTML('beforeend',_vvRow('',''));
+}
+function _vvCollect(id){
+  var box=document.getElementById('vi-vlist-'+id); if(!box) return '';
+  var out=[];
+  box.querySelectorAll('.vv-row').forEach(function(r){
+    var u=(r.querySelector('.vv-u').value||'').trim(), t=(r.querySelector('.vv-t').value||'').trim();
+    if(u) out.push({t:t||'教學影片',u:u});
+  });
+  return out.length?JSON.stringify(out):'';
+}
 async function saveVisitInfo(bookId){
   const visitDate=document.getElementById('vi-date-'+bookId)?.value||'';
   const visitNotes=document.getElementById('vi-notes-'+bookId)?.value||'';
   const caution=document.getElementById('vi-caution-'+bookId)?.value||'';
-  const visitVideo=(document.getElementById('vi-video-'+bookId)?.value||'').trim();
+  const visitVideo=_vvCollect(bookId);
   const bk=(_bCache||[]).find(x=>String(x.id)===String(bookId));
   const visitPhotos=(bk&&bk.visitPhotos)||[];
   await dbUpdateOrder(bookId,{visit_date:visitDate,visit_notes:visitNotes,caution,visit_photos:visitPhotos,visit_video:visitVideo});
@@ -7291,8 +7322,9 @@ function buildVisitPaymentHTML(bk, total){
     '<textarea id="vi-caution-'+vid+'" rows="2" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid #51ABD6;border-radius:8px;font-family:inherit;font-size:.82rem;resize:vertical;outline:none;">'+vCaution+'</textarea>',
     '</div>',
     '<div style="margin-bottom:10px;">',
-    '<div style="font-size:.74rem;font-weight:800;color:var(--tl);margin-bottom:4px;">▶️ 進入飼主家教學影片（YouTube 連結，給保母看）</div>',
-    '<input id="vi-video-'+vid+'" type="url" value="'+vVideo+'" placeholder="貼上 YouTube 連結，保母端會直接顯示影片" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid #51ABD6;border-radius:8px;font-family:inherit;font-size:.82rem;outline:none;">',
+    '<div style="font-size:.74rem;font-weight:800;color:var(--tl);margin-bottom:4px;">▶️ 教學影片（YouTube，給保母看；可放多支：進入飼主家、飲水機清洗、飼料機清洗…）</div>',
+    '<div id="vi-vlist-'+vid+'">'+_vvParse(bk.visitVideo).map(function(v){return _vvRow(v.t,v.u);}).join('')+'</div>',
+    '<button type="button" onclick="vvAdd(\''+vid+'\')" style="padding:6px 14px;background:#E8F4FB;border:1.5px dashed #51ABD6;color:#2A7FA8;border-radius:8px;font-weight:800;font-size:.78rem;cursor:pointer;">＋ 新增影片</button>',
     '</div>',
     // Photos section
     '<div style="margin-bottom:10px;">',
@@ -13093,11 +13125,42 @@ async function addNewSitter(){
     alert('新增失敗：'+e.message);
   }
 }
+var _vvInp='width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid #51ABD6;border-radius:8px;font-family:inherit;font-size:.82rem;outline:none;';
+function _vvParse(v){
+  if(!v) return [];
+  if(typeof v==='string'){
+    var t=v.trim(); if(!t) return [];
+    if(t.charAt(0)==='['){ try{ var a=JSON.parse(t); return (Array.isArray(a)?a:[]).map(function(x){return {t:x.t||x.title||'',u:x.u||x.url||''};}).filter(function(x){return x.u;}); }catch(e){} }
+    return [{t:'進入飼主家教學',u:t}];
+  }
+  if(Array.isArray(v)) return v;
+  return [];
+}
+function _vvRow(t,u){
+  var esc=function(x){return String(x||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');};
+  return '<div class="vv-row" style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">'
+    +'<input class="vv-t" type="text" value="'+esc(t)+'" placeholder="影片名稱（例：進入飼主家）" style="'+_vvInp+'flex:0 0 36%;">'
+    +'<input class="vv-u" type="url" value="'+esc(u)+'" placeholder="YouTube 連結" style="'+_vvInp+'flex:1;min-width:0;">'
+    +'<button type="button" onclick="this.parentNode.remove()" style="border:none;background:#FFF0F0;color:#D05858;border-radius:8px;padding:6px 10px;font-weight:900;cursor:pointer;">✕</button></div>';
+}
+function vvAdd(id){
+  var box=document.getElementById('vi-vlist-'+id); if(!box) return;
+  box.insertAdjacentHTML('beforeend',_vvRow('',''));
+}
+function _vvCollect(id){
+  var box=document.getElementById('vi-vlist-'+id); if(!box) return '';
+  var out=[];
+  box.querySelectorAll('.vv-row').forEach(function(r){
+    var u=(r.querySelector('.vv-u').value||'').trim(), t=(r.querySelector('.vv-t').value||'').trim();
+    if(u) out.push({t:t||'教學影片',u:u});
+  });
+  return out.length?JSON.stringify(out):'';
+}
 async function saveVisitInfo(bookId){
   const visitDate=document.getElementById('vi-date-'+bookId)?.value||'';
   const visitNotes=document.getElementById('vi-notes-'+bookId)?.value||'';
   const caution=document.getElementById('vi-caution-'+bookId)?.value||'';
-  const visitVideo=(document.getElementById('vi-video-'+bookId)?.value||'').trim();
+  const visitVideo=_vvCollect(bookId);
   const bk=(_bCache||[]).find(x=>String(x.id)===String(bookId));
   const visitPhotos=(bk&&bk.visitPhotos)||[];
   await dbUpdateOrder(bookId,{visit_date:visitDate,visit_notes:visitNotes,caution,visit_photos:visitPhotos,visit_video:visitVideo});
@@ -14259,8 +14322,9 @@ function buildVisitPaymentHTML(bk, total){
     '<textarea id="vi-caution-'+vid+'" rows="2" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid #51ABD6;border-radius:8px;font-family:inherit;font-size:.82rem;resize:vertical;outline:none;">'+vCaution+'</textarea>',
     '</div>',
     '<div style="margin-bottom:10px;">',
-    '<div style="font-size:.74rem;font-weight:800;color:var(--tl);margin-bottom:4px;">▶️ 進入飼主家教學影片（YouTube 連結，給保母看）</div>',
-    '<input id="vi-video-'+vid+'" type="url" value="'+vVideo+'" placeholder="貼上 YouTube 連結，保母端會直接顯示影片" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid #51ABD6;border-radius:8px;font-family:inherit;font-size:.82rem;outline:none;">',
+    '<div style="font-size:.74rem;font-weight:800;color:var(--tl);margin-bottom:4px;">▶️ 教學影片（YouTube，給保母看；可放多支：進入飼主家、飲水機清洗、飼料機清洗…）</div>',
+    '<div id="vi-vlist-'+vid+'">'+_vvParse(bk.visitVideo).map(function(v){return _vvRow(v.t,v.u);}).join('')+'</div>',
+    '<button type="button" onclick="vvAdd(\''+vid+'\')" style="padding:6px 14px;background:#E8F4FB;border:1.5px dashed #51ABD6;color:#2A7FA8;border-radius:8px;font-weight:800;font-size:.78rem;cursor:pointer;">＋ 新增影片</button>',
     '</div>',
     // Photos section
     '<div style="margin-bottom:10px;">',
@@ -14675,5 +14739,23 @@ document.addEventListener('click',e=>{
         </div>
       </div>
     </div>
+<button id="btnBackTop" type="button" aria-label="回到頂部" style="display:none;position:fixed;right:14px;bottom:84px;width:44px;height:44px;border:none;border-radius:50%;background:#E8799F;color:#fff;font-size:1.3rem;font-weight:900;box-shadow:0 3px 12px rgba(0,0,0,.25);cursor:pointer;z-index:99990;">↑</button>
+<script>
+(function(){
+  var btn=document.getElementById('btnBackTop'); if(!btn) return;
+  var last=null;
+  function topOf(el){return el?el.scrollTop:(window.pageYOffset||document.documentElement.scrollTop||0);}
+  document.addEventListener('scroll',function(e){
+    var t=e.target, el=(t===document||t===document.documentElement||t===document.body||!t.scrollTop&&t.nodeType!==1)?null:t;
+    if(el&&(el.clientHeight<200||el.scrollHeight<el.clientHeight+200)) return;
+    if(topOf(el)>300){ last=el; btn.style.display='block'; }
+    else if(last===el){ btn.style.display='none'; }
+  },true);
+  btn.addEventListener('click',function(){
+    try{ (last||window).scrollTo({top:0,behavior:'smooth'}); }catch(e){ if(last) last.scrollTop=0; else window.scrollTo(0,0); }
+    if(last&&last!==window){ try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){} }
+  });
+})();
+</script>
 </body>
 </html>

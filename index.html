@@ -2476,5 +2476,23 @@ prefillFromOldOrder();
   </div>
 </div>
 
+<button id="btnBackTop" type="button" aria-label="回到頂部" style="display:none;position:fixed;right:14px;bottom:84px;width:44px;height:44px;border:none;border-radius:50%;background:#E8799F;color:#fff;font-size:1.3rem;font-weight:900;box-shadow:0 3px 12px rgba(0,0,0,.25);cursor:pointer;z-index:99990;">↑</button>
+<script>
+(function(){
+  var btn=document.getElementById('btnBackTop'); if(!btn) return;
+  var last=null;
+  function topOf(el){return el?el.scrollTop:(window.pageYOffset||document.documentElement.scrollTop||0);}
+  document.addEventListener('scroll',function(e){
+    var t=e.target, el=(t===document||t===document.documentElement||t===document.body||!t.scrollTop&&t.nodeType!==1)?null:t;
+    if(el&&(el.clientHeight<200||el.scrollHeight<el.clientHeight+200)) return;
+    if(topOf(el)>300){ last=el; btn.style.display='block'; }
+    else if(last===el){ btn.style.display='none'; }
+  },true);
+  btn.addEventListener('click',function(){
+    try{ (last||window).scrollTo({top:0,behavior:'smooth'}); }catch(e){ if(last) last.scrollTop=0; else window.scrollTo(0,0); }
+    if(last&&last!==window){ try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){} }
+  });
+})();
+</script>
 </body>
 </html>

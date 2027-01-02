@@ -2009,6 +2009,12 @@ async function pressLeave(bookId){
     if(leaveBtn){ leaveBtn.style.background='#DC2626'; leaveBtn.innerHTML='⚠️ 通知失敗（請重試）'; leaveBtn.disabled=false; }
   }
 }
+function _vvParse(v){
+  if(!v) return [];
+  var t=String(v).trim(); if(!t) return [];
+  if(t.charAt(0)==='['){ try{ var a=JSON.parse(t); return (Array.isArray(a)?a:[]).map(function(x){return {t:x.t||x.title||'',u:x.u||x.url||''};}).filter(function(x){return x.u;}); }catch(e){} }
+  return [{t:'如何進入飼主家',u:t}];
+}
 function buildVisitHtml(b){
   var photos=b.visitPhotos||[];
   if(!b.visitDate&&!b.visitNotes&&!b.caution&&!photos.length&&!b.visitVideo) return '';
@@ -2017,10 +2023,11 @@ function buildVisitHtml(b){
   if(b.visitDate) html+='<div>📅 <strong>'+b.visitDate+'</strong></div>';
   if(b.visitNotes) html+='<div style="color:var(--tl);margin-top:3px;">📝 '+b.visitNotes.replace(/\n/g,'<br>')+'</div>';
   if(b.caution) html+='<div style="color:#C05000;margin-top:3px;">⚠️ '+b.caution.replace(/\n/g,'<br>')+'</div>';
-  if(b.visitVideo&&ytIdOf(b.visitVideo)){
-    html+='<div style="margin-top:8px;font-size:.74rem;font-weight:900;color:#0369A1;">▶️ 如何進入飼主家</div>'
-      +'<div style="position:relative;padding-top:56.25%;border-radius:10px;overflow:hidden;background:#000;margin-top:4px;"><iframe src="https://www.youtube.com/embed/'+ytIdOf(b.visitVideo)+'?rel=0&playsinline=1" style="position:absolute;inset:0;width:100%;height:100%;border:0;" allow="accelerometer;encrypted-media;picture-in-picture;fullscreen" allowfullscreen loading="lazy"></iframe></div>';
-  }
+  _vvParse(b.visitVideo).forEach(function(v){
+    var id=ytIdOf(v.u); if(!id) return;
+    html+='<div style="margin-top:8px;font-size:.74rem;font-weight:900;color:#0369A1;">▶️ '+String(v.t||'教學影片').replace(/</g,'&lt;')+'</div>'
+      +'<div style="position:relative;padding-top:56.25%;border-radius:10px;overflow:hidden;background:#000;margin-top:4px;"><iframe src="https://www.youtube.com/embed/'+id+'?rel=0&playsinline=1" style="position:absolute;inset:0;width:100%;height:100%;border:0;" allow="accelerometer;encrypted-media;picture-in-picture;fullscreen" allowfullscreen loading="lazy"></iframe></div>';
+  });
   if(photos.length){
     html+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">';
     photos.forEach(function(p){
@@ -3677,5 +3684,23 @@ function closeM(id){document.getElementById(id).classList.remove('show');}
     </div>
   </div>
 </div>
+<button id="btnBackTop" type="button" aria-label="回到頂部" style="display:none;position:fixed;right:14px;bottom:84px;width:44px;height:44px;border:none;border-radius:50%;background:#E8799F;color:#fff;font-size:1.3rem;font-weight:900;box-shadow:0 3px 12px rgba(0,0,0,.25);cursor:pointer;z-index:99990;">↑</button>
+<script>
+(function(){
+  var btn=document.getElementById('btnBackTop'); if(!btn) return;
+  var last=null;
+  function topOf(el){return el?el.scrollTop:(window.pageYOffset||document.documentElement.scrollTop||0);}
+  document.addEventListener('scroll',function(e){
+    var t=e.target, el=(t===document||t===document.documentElement||t===document.body||!t.scrollTop&&t.nodeType!==1)?null:t;
+    if(el&&(el.clientHeight<200||el.scrollHeight<el.clientHeight+200)) return;
+    if(topOf(el)>300){ last=el; btn.style.display='block'; }
+    else if(last===el){ btn.style.display='none'; }
+  },true);
+  btn.addEventListener('click',function(){
+    try{ (last||window).scrollTo({top:0,behavior:'smooth'}); }catch(e){ if(last) last.scrollTop=0; else window.scrollTo(0,0); }
+    if(last&&last!==window){ try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){} }
+  });
+})();
+</script>
 </body>
 </html>
